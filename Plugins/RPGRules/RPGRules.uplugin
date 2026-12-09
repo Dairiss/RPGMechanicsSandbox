@@ -1,0 +1,24 @@
+{
+	"FileVersion": 3,
+	"Version": 1,
+	"VersionName": "0.1",
+	"FriendlyName": "RPGRules",
+	"Description": "Reusable tabletop RPG rules and dice systems",
+	"Category": "Gameplay",
+	"CreatedBy": "Vorobyov Oleg",
+	"CreatedByURL": "",
+	"DocsURL": "",
+	"MarketplaceURL": "",
+	"SupportURL": "",
+	"CanContainContent": false,
+	"IsBetaVersion": false,
+	"IsExperimentalVersion": false,
+	"Installed": false,
+	"Modules": [
+		{
+			"Name": "RPGRules",
+			"Type": "Runtime",
+			"LoadingPhase": "Default"
+		}
+	]
+}
