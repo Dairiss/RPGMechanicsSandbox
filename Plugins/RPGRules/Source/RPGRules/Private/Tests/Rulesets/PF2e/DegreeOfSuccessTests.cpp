@@ -94,8 +94,6 @@ bool FDegreeOsSuccessNaturalTwentyTest::RunTest( const FString& Parameters )
 		if( !TestTrue( TestCaseName + TEXT( "Result exists" ), Result.IsSet() ) )
 			continue;
 		
-		
-		
 		TestEqual( TestCaseName + TEXT( " - Base degree" ), Result->BaseDegree, TestCase.ExpectedBaseDegree );
 		TestEqual( TestCaseName + TEXT( " - Final degree" ), Result->FinalDegree, TestCase.ExpectedFinalDegree );
 	}
