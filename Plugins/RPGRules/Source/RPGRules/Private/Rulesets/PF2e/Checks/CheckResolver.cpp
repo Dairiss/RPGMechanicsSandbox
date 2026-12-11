@@ -1,0 +1,59 @@
+// Fill out your copyright notice in the Description page of Project Settings.
+
+
+#include "Rulesets/PF2e/Checks/CheckResolver.h"
+
+#include "Dice/DiceRoller.h"
+#include "Rulesets/PF2e/Proficiency/ProficiencyCalculator.h"
+
+#include "Dice/DiceTypes.h"
+#include "Rulesets/PF2e/Checks/DegreeOfSuccessResolver.h"
+#include "Rulesets/PF2e/Modifiers/ModifierResolver.h"
+
+namespace PF2e
+{
+    TOptional<FCheckResult> FCheckResolver::TryResolve( const FCheckRequest& Request,
+    IRpgRandomSource& RandomSource )
+    {
+        auto ProficiencyResult = FProficiencyCalculator::TryCalculateBonus( Request.CharacterLevel, Request.ProficiencyRank );
+        if( !ProficiencyResult.IsSet() )
+            return {};
+        
+        auto ModifierResult = FModifierResolver::TryResolve( Request.Modifiers );
+        if( !ModifierResult.IsSet() )
+            return {};
+
+        constexpr FDiceRollRequest DiceRequest{ 1, 20, 0 };
+        const auto RollResult = FDiceRoller::TryRoll( DiceRequest, RandomSource );
+        
+        if( !RollResult.IsSet() )
+            return {};
+        
+        const int32 NaturalRoll = RollResult->GetDiceTotal();
+        int64 TotalResult = static_cast<int64>( Request.AttributeModifier ) + NaturalRoll + 
+            ProficiencyResult.GetValue() + ModifierResult.GetValue().TotalModifier;
+        
+        if( TotalResult < MIN_int32 || TotalResult > MAX_int32 )
+            return {};
+        
+        
+        auto SuccessResult = FDegreeOfSuccessResolver::TryResolve( 
+            NaturalRoll, static_cast<int32>( TotalResult ), Request.DifficultyClass );
+        
+        if( !SuccessResult.IsSet() )
+            return {};
+        
+        FCheckResult CheckResult = {
+            .NaturalRoll = NaturalRoll,
+            .AttributeModifier = Request.AttributeModifier,
+            .ProficiencyBonus = ProficiencyResult.GetValue(),
+            .DifficultyClass = Request.DifficultyClass,
+            .TotalResult = static_cast<int32>( TotalResult ),
+            .ModifierResolution = MoveTemp( ModifierResult.GetValue() ),
+            .DegreeOfSuccess = SuccessResult.GetValue()
+        };
+        
+        return TOptional<FCheckResult>( MoveTemp( CheckResult ) );
+    }// FCheckResolver::TryResolve
+}
+

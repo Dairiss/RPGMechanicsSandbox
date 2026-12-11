@@ -34,6 +34,7 @@ public class RPGRules : ModuleRules
 		PrivateDependencyModuleNames.AddRange(
 			new string[]
 			{
+				"GoogleTest"
 				/*"CoreUObject",
 				"Engine",
 				"Slate",
