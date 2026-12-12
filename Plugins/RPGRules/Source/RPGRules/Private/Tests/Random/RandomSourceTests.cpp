@@ -1,7 +1,7 @@
 ﻿#if WITH_DEV_AUTOMATION_TESTS
 
 #include "Misc/AutomationTest.h"
-#include "Random/RpgRandomSource.h"
+#include "Random/RPGRandomSource.h"
 
 // Test 1 неправильные границы
 IMPLEMENT_SIMPLE_AUTOMATION_TEST( 
@@ -11,7 +11,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 
 bool FRandomSourceInvalidRangeTest::RunTest( const FString& Parameters )
 {
-	FRpgRandomSource Source;
+	FRPGRandomSource Source;
 	const auto Result = Source.GenerateInt( 10,5 );
 	TestFalse( TEXT( "Wrong range" ), Result.IsSet() );
 	return true;
@@ -25,7 +25,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 
 bool FRandomSourceRangeOverflowTest::RunTest( const FString& Parameters )
 {
-	FRpgRandomSource Source;
+	FRPGRandomSource Source;
 	const auto Result = Source.GenerateInt( MIN_int32,MAX_int32 );
 	TestFalse( TEXT( "Wrong range" ), Result.IsSet() );
 	return true;

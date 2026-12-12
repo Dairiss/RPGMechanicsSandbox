@@ -11,7 +11,7 @@
 namespace PF2e
 {
     TOptional<FCheckResult> FCheckResolver::TryResolve( const FCheckRequest& Request,
-    IRpgRandomSource& RandomSource )
+    IRPGRandomSource& RandomSource )
     {
         // Некорректные уровень, ранг и модификаторы отклоняются до броска
         auto ProficiencyResult = FProficiencyCalculator::TryCalculateBonus( Request.CharacterLevel, Request.ProficiencyRank );

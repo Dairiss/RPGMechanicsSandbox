@@ -2,6 +2,7 @@
 #include "AbilitySystemComponent.h"
 #include "Components/RpgCharacterStatsComponent.h"
 
+
 ARpgCharacterBase::ARpgCharacterBase()
 {
     AbilitySystemComponent = CreateDefaultSubobject<UAbilitySystemComponent>( TEXT( "AbilitySystemComponent")  );
@@ -22,6 +23,7 @@ URPGCharacterStatsComponent* ARpgCharacterBase::GetCharacterStatsComponent() con
 void ARpgCharacterBase::BeginPlay()
 {
     AbilitySystemComponent->InitAbilityActorInfo( this, this );
+    
     Super::BeginPlay();
 }// BeginPlay
 

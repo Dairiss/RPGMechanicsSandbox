@@ -1,16 +1,16 @@
-#include "Random/RpgRandomSource.h"
+#include "Random/RPGRandomSource.h"
 
-FRpgRandomSource::FRpgRandomSource()
+FRPGRandomSource::FRPGRandomSource()
 {
 	Stream.GenerateNewSeed();
 }//  RpgRandomSource
 
-FRpgRandomSource::FRpgRandomSource( const int32 Seed ) : Stream( Seed )
+FRPGRandomSource::FRPGRandomSource( const int32 Seed ) : Stream( Seed )
 {	
 }// RpgRandomSource
 
 
-TOptional<int32> FRpgRandomSource::GenerateInt( int32 Min, int32 Max )
+TOptional<int32> FRPGRandomSource::GenerateInt( int32 Min, int32 Max )
 {
 	if( Min > Max )
 		return {};

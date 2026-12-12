@@ -3,8 +3,8 @@
 #include "Misc/AutomationTest.h"
 
 #include "Dice/DiceRoller.h"
-#include "Random/IRpgRandomSource.h"
-#include "Random/RpgRandomSource.h"
+#include "Random/IRPGRandomSource.h"
+#include "Random/RPGRandomSource.h"
 #include "Tests/Helpers/ScriptedRandomSource.h"
 
 // Test 1 проверка броска
@@ -115,8 +115,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 
 bool FDiceRollerDeterminismTest::RunTest( const FString& Parameters )
 {
-	FRpgRandomSource FirstSource(12345 );
-	FRpgRandomSource SecondSource( 12345 );
+	FRPGRandomSource FirstSource(12345 );
+	FRPGRandomSource SecondSource( 12345 );
 	constexpr FDiceRollRequest Request{ 5, 20, 0 };
 	
 	for( int32 Ind = 0; Ind < 10; ++Ind )
@@ -264,8 +264,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 
 bool FDiceRollerZeroSeedTest::RunTest( const FString& Parameters )
 {
-	FRpgRandomSource FirstSource(0 );
-	FRpgRandomSource SecondSource( 0 );
+	FRPGRandomSource FirstSource(0 );
+	FRPGRandomSource SecondSource( 0 );
 	constexpr FDiceRollRequest Request{ 5, 20, 0 };
 	
 	for( int32 Ind = 0; Ind < 10; ++Ind )

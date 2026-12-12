@@ -3,10 +3,10 @@
 #include "CoreTypes.h"
 #include "Misc/Optional.h"
 
-class RPGRULES_API  IRpgRandomSource
+class RPGRULES_API  IRPGRandomSource
 {
 public:
-	virtual ~IRpgRandomSource() = default;
+	virtual ~IRPGRandomSource() = default;
 	
 	/*
 	 * Генерация числа в пределах [Min,Max], возвращает unset, если не может сгенерировать

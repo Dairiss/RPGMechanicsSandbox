@@ -1,5 +1,5 @@
 ﻿#include "Dice/DiceRoller.h"
-#include "Random/IRpgRandomSource.h"
+#include "Random/IRPGRandomSource.h"
 
 #include "Templates/UnrealTemplate.h"
 
@@ -10,7 +10,7 @@ bool FDiceRoller::IsValidRequest( const FDiceRollRequest& Request )
 		   Request.Modifier >= -MaxModifier && Request.Modifier <= MaxModifier;
 }// IsValidRequest
 
-TOptional<FDiceRollResult> FDiceRoller::TryRoll( const FDiceRollRequest& Request, IRpgRandomSource& RandomSource )
+TOptional<FDiceRollResult> FDiceRoller::TryRoll( const FDiceRollRequest& Request, IRPGRandomSource& RandomSource )
 {
 	if( !IsValidRequest( Request ) )
 		return {};

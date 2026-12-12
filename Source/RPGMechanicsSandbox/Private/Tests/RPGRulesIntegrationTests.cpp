@@ -2,7 +2,7 @@
 
 #include "Misc/AutomationTest.h"
 #include "Dice/DiceRoller.h"
-#include "Random/RpgRandomSource.h"
+#include "Random/RPGRandomSource.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST( 
 	FRpgRulesIntegrationTest, "RPGMechanicsSandBox.Integration.RPGRules",
@@ -11,7 +11,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 
 bool FRpgRulesIntegrationTest::RunTest( const FString& Parameters )
 {
-	FRpgRandomSource Source( 12345 );
+	FRPGRandomSource Source( 12345 );
 	
 	const FDiceRollRequest Request( {3, 6, 2 } );
 	const auto Result = FDiceRoller::TryRoll( Request, Source );

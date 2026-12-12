@@ -3,10 +3,10 @@
 #include "Containers/Array.h"
 #include "Misc/Optional.h"
 #include "Templates/UnrealTemplate.h"
-#include "Random/IRpgRandomSource.h"
+#include "Random/IRPGRandomSource.h"
 
 class 
-FScriptedRandomSource final : public IRpgRandomSource
+FScriptedRandomSource final : public IRPGRandomSource
 {		
 public:
     explicit FScriptedRandomSource( TArray<int32> InValues ) : Values( MoveTemp( InValues ) )

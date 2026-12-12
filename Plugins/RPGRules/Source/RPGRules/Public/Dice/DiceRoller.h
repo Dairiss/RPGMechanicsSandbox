@@ -4,13 +4,13 @@
 #include "Misc/Optional.h"
 #include "Dice/DiceTypes.h"
 
-class IRpgRandomSource;
+class IRPGRandomSource;
 
 class RPGRULES_API FDiceRoller
 {
 public:
 	static bool IsValidRequest( const FDiceRollRequest& Request );
-	static TOptional<FDiceRollResult> TryRoll( const FDiceRollRequest& Request, IRpgRandomSource& RandomSource );
+	static TOptional<FDiceRollResult> TryRoll( const FDiceRollRequest& Request, IRPGRandomSource& RandomSource );
 	
 private:
 	static constexpr int32 MaxDiceCount = 1000;
