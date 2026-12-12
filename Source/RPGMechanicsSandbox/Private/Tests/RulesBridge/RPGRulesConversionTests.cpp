@@ -16,23 +16,23 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 bool FRPGRulesBridgeProficiencyConversionTest::RunTest( const FString& Parameters )
 {
     using enum ERPGProficiencyRank;
-    using FCoreRank = PF2e::EProficiencyRank;
+    using ECoreRank = PF2e::EProficiencyRank;
     
     struct FTestCase
     {
         FString Name;
         ERPGProficiencyRank Rank;
-        FCoreRank ExpectedRank;
+        ECoreRank ExpectedRank;
         bool ExpectedSet;
     };
     
     const FTestCase TestCases[] =
     {
-        {TEXT( "Untrained" ),Untrained, FCoreRank::Untrained, true },
-        {TEXT( "Trained" ),Trained, FCoreRank::Trained, true },
-        {TEXT( "Expert" ),Expert, FCoreRank::Expert, true },
-        {TEXT( "Master" ),Master, FCoreRank::Master, true },
-        {TEXT( "Legendary" ),Legendary, FCoreRank::Legendary, true },
+        {TEXT( "Untrained" ),Untrained, ECoreRank::Untrained, true },
+        {TEXT( "Trained" ),Trained, ECoreRank::Trained, true },
+        {TEXT( "Expert" ),Expert, ECoreRank::Expert, true },
+        {TEXT( "Master" ),Master, ECoreRank::Master, true },
+        {TEXT( "Legendary" ),Legendary, ECoreRank::Legendary, true },
         {TEXT( "Wrong Rank 5" ),static_cast<ERPGProficiencyRank>( 5 ), {}, false },
         {TEXT( "Wrong Rank 255" ),static_cast<ERPGProficiencyRank>( 255 ), {}, false }
     };
@@ -41,7 +41,7 @@ bool FRPGRulesBridgeProficiencyConversionTest::RunTest( const FString& Parameter
     {
         const auto Result = RPGRulesConversion::TryToCore( TestCase.Rank );
         
-        if( !TestEqual( TestCase.Name + TEXT( " - Result exist" ), Result.IsSet(), TestCase.ExpectedSet ) )
+        if( !TestEqual( TestCase.Name + TEXT( " - Result exists" ), Result.IsSet(), TestCase.ExpectedSet ) )
             continue;
         
         if( Result.IsSet() )

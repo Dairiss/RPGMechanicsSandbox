@@ -14,7 +14,7 @@ namespace PF2e
     FCheckResolveResult FCheckResolver::Resolve( const FCheckRequest& Request, IRPGRandomSource& RandomSource )
     {
         using EError = ECheckResolveError;
-        
+        // Временная строка
         // Некорректные уровень, ранг и модификаторы отклоняются до броска
         const auto ProficiencyResult = FProficiencyCalculator::TryCalculateBonus( Request.CharacterLevel,
                 Request.ProficiencyRank );

@@ -3,19 +3,21 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
 #include "AbilitySystemInterface.h"
-#include "RpgCharacterBase.generated.h"
+#include "RPGCharacterBase.generated.h"
 
 class UAbilitySystemComponent;
 class URPGCharacterStatsComponent;
+class URPGCheckComponent;
+class URPGSkillDefinition;
 
 UCLASS( Abstract )
-class RPGMECHANICSSANDBOX_API ARpgCharacterBase : public ACharacter,
+class RPGMECHANICSSANDBOX_API ARPGCharacterBase : public ACharacter,
                                                   public IAbilitySystemInterface
 {
 	GENERATED_BODY()
 
 public:
-	ARpgCharacterBase();
+	ARPGCharacterBase();
 	virtual UAbilitySystemComponent* GetAbilitySystemComponent() const override;
 	
 	URPGCharacterStatsComponent* GetCharacterStatsComponent() const;
@@ -30,4 +32,7 @@ private:
 	
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RPG | Character", meta = (AllowPrivateAccess = "true") )
 	TObjectPtr<URPGCharacterStatsComponent> CharacterStatsComponent;
+	
+	UPROPERTY(VisibleAnywhere, Category = "RPG | Character" )
+	TObjectPtr<URPGCheckComponent> CheckComponent;
 };

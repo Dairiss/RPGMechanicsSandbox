@@ -13,7 +13,7 @@ class USpringArmComponent;
  *  A controllable top-down perspective character
  */
 UCLASS(abstract)
-class ARPGMechanicsSandboxCharacter : public ARpgCharacterBase
+class ARPGMechanicsSandboxCharacter : public ARPGCharacterBase
 {
 	GENERATED_BODY()
 
