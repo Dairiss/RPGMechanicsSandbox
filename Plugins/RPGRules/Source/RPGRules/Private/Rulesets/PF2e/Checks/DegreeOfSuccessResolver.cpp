@@ -1,6 +1,3 @@
-// Fill out your copyright notice in the Description page of Project Settings.
-
-
 #include "Rulesets/PF2e/Checks/DegreeOfSuccessResolver.h"
 #include "Math/UnrealMathUtility.h"
 

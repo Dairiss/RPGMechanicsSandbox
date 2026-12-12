@@ -1,6 +1,6 @@
 #pragma once
 
-#include "CoreMinimal.h"
+#include "CoreTypes.h"
 #include "Misc/Optional.h"
 #include "Rulesets/PF2e/Checks/CheckTypes.h"
 

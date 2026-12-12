@@ -21,7 +21,7 @@ bool FModifierResolverBaseTest::RunTest( const FString& Parameters )
     using EType = EModifierType;
     struct FTestCase
     {
-        FString Name = "";
+        FString Name;
         TArray<FModifier> Modifiers;
         bool bExpectedResult;
         int32 ExpectedTotal = 0;
@@ -242,6 +242,6 @@ bool FModifierResolverBaseTest::RunTest( const FString& Parameters )
     }
 	
     return true;
-}// DegreeOfSuccessBaseTest::RunTest
+}// FModifierResolverBaseTest::RunTest
 
 #endif

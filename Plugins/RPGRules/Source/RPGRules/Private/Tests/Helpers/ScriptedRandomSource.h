@@ -1,5 +1,8 @@
 ﻿#pragma once
 
+#include "Containers/Array.h"
+#include "Misc/Optional.h"
+#include "Templates/UnrealTemplate.h"
 #include "Random/IRpgRandomSource.h"
 
 class 

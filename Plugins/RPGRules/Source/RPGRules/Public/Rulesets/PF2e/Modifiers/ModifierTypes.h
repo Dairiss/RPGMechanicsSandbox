@@ -1,5 +1,9 @@
 ﻿#pragma once
 
+#include "CoreTypes.h"
+#include "Containers/Array.h"
+#include "Containers/UnrealString.h"
+
 namespace PF2e
 {
     enum class EModifierType : uint8
@@ -14,7 +18,7 @@ namespace PF2e
     {
         EModifierType Type = EModifierType::Untyped;
         int32 Value = 0;
-        FString Source = "";
+        FString Source;
     };
     
     struct RPGRULES_API FModifierResolutionEntry

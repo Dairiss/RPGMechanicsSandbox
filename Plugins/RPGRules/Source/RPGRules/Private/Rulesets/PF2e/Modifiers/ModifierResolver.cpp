@@ -1,5 +1,7 @@
 #include "Rulesets/PF2e/Modifiers/ModifierResolver.h"
 
+#include "Templates/UnrealTemplate.h"
+
 namespace PF2e
 {
     TOptional<FModifierResolutionResult> FModifierResolver::TryResolve( const TArray<FModifier>& Modifiers )
@@ -36,27 +38,29 @@ namespace PF2e
         
         for( int32 CurInd = 0; CurInd < Modifiers.Num(); CurInd++ )
         {
-            if( !IsValidModifier( Modifiers[CurInd] ) )
+            const FModifier& Modifier = Modifiers[CurInd];
+            if( !IsValidModifier( Modifier ) )
                 return {};
             
-            if( Modifiers[CurInd].Type == EModifierType::Untyped ||
-                Modifiers[CurInd].Value == 0 )
+            if( Modifier.Type == EModifierType::Untyped ||
+                Modifier.Value == 0 )
                 continue;
             
             
-            TMap<EModifierType, int32>& BestIndices = Modifiers[CurInd].Value > 0 ? 
+            TMap<EModifierType, int32>& BestIndices = Modifier.Value > 0 ? 
                                                       BestModifiers.BestBonusIndices : 
                                                       BestModifiers.BestPenaltyIndices;
                 
-            if( int32* BestIndex = BestIndices.Find( Modifiers[CurInd].Type ); BestIndex == nullptr )
+            if( int32* BestIndex = BestIndices.Find( Modifier.Type ); BestIndex == nullptr )
             {
-                BestIndices.Add( Modifiers[CurInd].Type, CurInd );
+                BestIndices.Add( Modifier.Type, CurInd );
             }
             else
             {
-                const bool bIsBetter = Modifiers[CurInd].Value > 0
-                    ? Modifiers[CurInd].Value > Modifiers[*BestIndex].Value
-                    : Modifiers[CurInd].Value < Modifiers[*BestIndex].Value;
+                // При равных значениях применяется первый модификатор
+                const bool bIsBetter = Modifier.Value > 0
+                    ? Modifier.Value > Modifiers[*BestIndex].Value
+                    : Modifier.Value < Modifiers[*BestIndex].Value;
 
                 if( bIsBetter )
                     *BestIndex = CurInd;
@@ -75,30 +79,31 @@ namespace PF2e
         
         for( int32 CurInd = 0; CurInd < Modifiers.Num(); CurInd++ )
         {
+            const FModifier& Modifier = Modifiers[CurInd];
             FModifierResolutionEntry CurEntry;
-            CurEntry.Modifier = Modifiers[CurInd];
+            CurEntry.Modifier = Modifier;
 
-            if( Modifiers[CurInd].Value == 0 )
+            if( Modifier.Value == 0 )
             {
                 CurEntry.bApplied = false;
             }
-            else if( Modifiers[CurInd].Type == EModifierType::Untyped )
+            else if( Modifier.Type == EModifierType::Untyped )
             {
                 CurEntry.bApplied = true;
             }
             else
             {
-                const auto& BestIndices = Modifiers[CurInd].Value > 0
+                const auto& BestIndices = Modifier.Value > 0
                         ? BestModifiers.BestBonusIndices
                         : BestModifiers.BestPenaltyIndices;
                 
-                const int32* BestIndex = BestIndices.Find( Modifiers[CurInd].Type );
+                const int32* BestIndex = BestIndices.Find( Modifier.Type );
 
                 CurEntry.bApplied = BestIndex != nullptr && *BestIndex == CurInd;
             }
             
             if( CurEntry.bApplied )
-                TotalSum += Modifiers[CurInd].Value;
+                TotalSum += Modifier.Value;
             
             Result.Entries.Add( MoveTemp( CurEntry ) );
         }

@@ -1,7 +1,7 @@
-﻿//#include "E:\work\UE\RPG Mechanics Sandbox\RPGMechanicsSandbox\Intermediate\Build\Win64\x64\RPGMechanicsSandboxEditor\Development\UnrealEd\SharedPCH.UnrealEd.Project.ValApi.ValExpApi.Cpp20.h"
-
-#include "Dice/DiceRoller.h"
+﻿#include "Dice/DiceRoller.h"
 #include "Random/IRpgRandomSource.h"
+
+#include "Templates/UnrealTemplate.h"
 
 bool FDiceRoller::IsValidRequest( const FDiceRollRequest& Request )
 {
@@ -19,6 +19,7 @@ TOptional<FDiceRollResult> FDiceRoller::TryRoll( const FDiceRollRequest& Request
 	Result.Request = Request;
 	Result.Rolls.Reserve( Request.Count );
 
+	// При ошибке посередине броска уже извлечённые значения RNG не восстанавливаются
 	for( int32 Ind = 0; Ind < Request.Count; ++Ind )
 	{
 		const TOptional<int32> Roll = RandomSource.GenerateInt(1, Request.Sides );

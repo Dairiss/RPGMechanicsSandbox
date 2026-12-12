@@ -1,6 +1,6 @@
 ﻿#pragma once
 
-#include "CoreMinimal.h"
+#include "CoreTypes.h"
 #include "Misc/Optional.h"
 #include "Dice/DiceTypes.h"
 

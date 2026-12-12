@@ -1,6 +1,3 @@
-// Fill out your copyright notice in the Description page of Project Settings.
-
-
 #include "Rulesets/PF2e/Proficiency/ProficiencyCalculator.h"
 
 namespace PF2e
@@ -27,6 +24,7 @@ namespace PF2e
 
     bool FProficiencyCalculator::IsValidLevel( int32 CharacterLevel )
     {
+        // Поддерживаются стандартные уровни игровых персонажей 1–20
         return ( CharacterLevel >= MinCharacterLevel && CharacterLevel <= MaxCharacterLevel );
     }// ProficiencyCalculator::IsValidLevel
 }

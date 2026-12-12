@@ -1,20 +1,19 @@
-// Fill out your copyright notice in the Description page of Project Settings.
-
-
 #include "Rulesets/PF2e/Checks/CheckResolver.h"
 
-#include "Dice/DiceRoller.h"
-#include "Rulesets/PF2e/Proficiency/ProficiencyCalculator.h"
+#include "Templates/UnrealTemplate.h"
 
 #include "Dice/DiceTypes.h"
-#include "Rulesets/PF2e/Checks/DegreeOfSuccessResolver.h"
+#include "Dice/DiceRoller.h"
 #include "Rulesets/PF2e/Modifiers/ModifierResolver.h"
+#include "Rulesets/PF2e/Checks/DegreeOfSuccessResolver.h"
+#include "Rulesets/PF2e/Proficiency/ProficiencyCalculator.h"
 
 namespace PF2e
 {
     TOptional<FCheckResult> FCheckResolver::TryResolve( const FCheckRequest& Request,
     IRpgRandomSource& RandomSource )
     {
+        // Некорректные уровень, ранг и модификаторы отклоняются до броска
         auto ProficiencyResult = FProficiencyCalculator::TryCalculateBonus( Request.CharacterLevel, Request.ProficiencyRank );
         if( !ProficiencyResult.IsSet() )
             return {};
@@ -30,14 +29,14 @@ namespace PF2e
             return {};
         
         const int32 NaturalRoll = RollResult->GetDiceTotal();
-        int64 TotalResult = static_cast<int64>( Request.AttributeModifier ) + NaturalRoll + 
+        //Переполнение итогового результата обнаруживается после броска
+        const int64 TotalResult = static_cast<int64>( Request.AttributeModifier ) + NaturalRoll + 
             ProficiencyResult.GetValue() + ModifierResult.GetValue().TotalModifier;
         
         if( TotalResult < MIN_int32 || TotalResult > MAX_int32 )
             return {};
-        
-        
-        auto SuccessResult = FDegreeOfSuccessResolver::TryResolve( 
+                
+        const auto SuccessResult = FDegreeOfSuccessResolver::TryResolve( 
             NaturalRoll, static_cast<int32>( TotalResult ), Request.DifficultyClass );
         
         if( !SuccessResult.IsSet() )

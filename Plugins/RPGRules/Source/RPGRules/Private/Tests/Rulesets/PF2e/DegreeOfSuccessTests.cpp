@@ -52,14 +52,13 @@ bool FDegreeOfSuccessBaseTest::RunTest( const FString& Parameters )
 	return true;
 }// FDegreeOfSuccessBaseTest::RunTest
 
-
 // Test 2 проверка натуральной 20
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
-	FDegreeOsSuccessNaturalTwentyTest, "RPGRules.PF2e.Checks.NaturalTwenty",
+	FDegreeOfSuccessNaturalTwentyTest, "RPGRules.PF2e.Checks.NaturalTwenty",
 	EAutomationTestFlags::EditorContext |
 	EAutomationTestFlags::ProductFilter )
 
-bool FDegreeOsSuccessNaturalTwentyTest::RunTest( const FString& Parameters )
+bool FDegreeOfSuccessNaturalTwentyTest::RunTest( const FString& Parameters )
 {
 	struct FTestCase
 	{
@@ -99,7 +98,7 @@ bool FDegreeOsSuccessNaturalTwentyTest::RunTest( const FString& Parameters )
 	}
 	
 	return true;
-}// FDegreeOsSuccessNaturalTwentyTest::RunTest
+}// FDegreeOfSuccessNaturalTwentyTest::RunTest
 
 
 // Test 2 проверка натуральной 1

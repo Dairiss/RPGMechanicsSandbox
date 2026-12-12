@@ -1,5 +1,7 @@
 ﻿#pragma once
 
+#include "CoreTypes.h"
+#include "Containers/Array.h"
 #include "Rulesets/PF2e/Checks/CheckTypes.h"
 #include "Rulesets/PF2e/Modifiers/ModifierTypes.h"
 #include "Rulesets/PF2e/Proficiency/ProficiencyTypes.h"

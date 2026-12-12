@@ -10,6 +10,8 @@ struct RPGRULES_API FDiceRollRequest
 	int32 Modifier = 0;
 };
 
+// Безопасность вычисления суммы гарантируется для результатов, полученных через FDiceRoller::TryRoll,
+// при сохранении их исходных инвариантов.
 struct RPGRULES_API FDiceRollResult
 {
 	FDiceRollRequest Request;

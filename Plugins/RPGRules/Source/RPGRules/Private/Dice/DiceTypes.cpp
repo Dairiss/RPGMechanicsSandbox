@@ -1,7 +1,5 @@
 ﻿#include "Dice/DiceTypes.h"
 
-
-
 int32 FDiceRollResult::GetDiceTotal() const
 {
 	int32 Total = 0;

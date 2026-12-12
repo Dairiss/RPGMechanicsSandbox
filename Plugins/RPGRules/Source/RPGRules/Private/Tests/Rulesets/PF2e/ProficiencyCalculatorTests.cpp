@@ -101,7 +101,7 @@ bool FProficiencyCalculatorInvalidLevelTest::RunTest( const FString& Parameters 
         TestEqual( TEXT( "Expected Result " ), Result.IsSet(), TestCase.ExpectedResult ); 
     }
     return true;
-}// FProfiencyCalculatorInvalidLevelTests::RunTest
+}// FProficiencyCalculatorInvalidLevelTest::RunTest
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
     FProficiencyCalculatorInvalidRankTest, "RPGRules.PF2e.Proficiency.Invalid.Rank",
@@ -135,6 +135,6 @@ bool FProficiencyCalculatorInvalidRankTest::RunTest( const FString& Parameters )
         TestEqual( TEXT( "Expected Result " ), Result.IsSet(), TestCase.ExpectedResult ); 
     }
     return true;
-}// FProfiencyCalculatorInvalidLevelTests::RunTest
+}// FProficiencyCalculatorInvalidRankTest::RunTest
 
 #endif

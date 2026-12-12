@@ -16,7 +16,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 bool FDiceRollerBasicTest::RunTest( const FString& Parameters )
 {
 	FScriptedRandomSource Source({ 4, 2, 6 } );
-	const FDiceRollRequest Request { 3, 6 ,2 };
+	constexpr FDiceRollRequest Request { 3, 6 ,2 };
 	const auto Result = FDiceRoller::TryRoll( Request, Source );
 	
 	if( !TestTrue( TEXT( "Result exists" ), Result.IsSet() ) )
@@ -29,6 +29,9 @@ bool FDiceRollerBasicTest::RunTest( const FString& Parameters )
 	TestEqual( TEXT( "Dice total" ), RollResult.GetDiceTotal(), 12 );
 	TestEqual( TEXT( "Final total" ), RollResult.GetTotal(), 14 );
 	TestEqual( TEXT( "Consumed rolls" ), Source.GetConsumedCount(), 3 );
+	TestEqual( TEXT( "Request count" ), RollResult.Request.Count, Request.Count );
+	TestEqual( TEXT( "Request sides" ), RollResult.Request.Sides, Request.Sides );
+	TestEqual( TEXT( "Request modifier" ), RollResult.Request.Modifier, Request.Modifier );
 	
 	return true;
 }// FDiceRollerBasicTest::RunTest
@@ -42,8 +45,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 bool FDiceRollerInvalidRequestTest::RunTest( const FString& Parameters )
 {
 	FScriptedRandomSource Source( { 10 } );
-	
-	const FDiceRollRequest InvalidRequest[] 
+
+	constexpr FDiceRollRequest InvalidRequest[] 
 	{   
 		{ 0,    20,    0 },
 		{ -1,   20,    0 },
@@ -75,7 +78,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 
 bool FDiceRollerInvalidSourceTest::RunTest( const FString& Parameters )
 {
-	const FDiceRollRequest Request{ 1, 6, 0};
+	constexpr FDiceRollRequest Request{ 1, 6, 0};
 	
 	FScriptedRandomSource TooHigh( { 7 } );
 	FScriptedRandomSource TooLow( { 0 } );
@@ -96,7 +99,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 bool FDiceRollerExhaustedSourceTest::RunTest( const FString& Parameters )
 {
 	FScriptedRandomSource Source({ 4, 5 } );
-	const FDiceRollRequest Request{ 3, 6, 0 };
+	constexpr FDiceRollRequest Request{ 3, 6, 0 };
 	
 	const auto Result = FDiceRoller::TryRoll( Request, Source );
 	TestFalse( TEXT( "Incomplete roll rejected" ), Result.IsSet() );
@@ -114,8 +117,8 @@ bool FDiceRollerDeterminismTest::RunTest( const FString& Parameters )
 {
 	FRpgRandomSource FirstSource(12345 );
 	FRpgRandomSource SecondSource( 12345 );
+	constexpr FDiceRollRequest Request{ 5, 20, 0 };
 	
-	const FDiceRollRequest Request{ 5, 20, 0 };
 	for( int32 Ind = 0; Ind < 10; ++Ind )
 	{
 		const auto First = FDiceRoller::TryRoll( Request, FirstSource );
@@ -145,29 +148,21 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 bool FDiceRequestValidationTest::RunTest( const FString& Parameters )
 {
 	TestTrue( TEXT( "Minimum valid request" ), 
-		FDiceRoller::IsValidRequest( { 1, 1, 0 } ) );
-	
+		FDiceRoller::IsValidRequest( { 1, 1, 0 } ) );	
 	TestTrue( TEXT( "Maximum dice count" ), 
-		FDiceRoller::IsValidRequest( { 1000, 20, 0 } ) );
-	
+		FDiceRoller::IsValidRequest( { 1000, 20, 0 } ) );	
 	TestTrue( TEXT( "Maximum dice sides" ), 
-		FDiceRoller::IsValidRequest( { 1, 1000, 0 } ) );
-	
+		FDiceRoller::IsValidRequest( { 1, 1000, 0 } ) );	
 	TestTrue( TEXT( "Maximum positive modifier" ),	
-		FDiceRoller::IsValidRequest( { 1, 20, 1000 } ) );
-	
+		FDiceRoller::IsValidRequest( { 1, 20, 1000 } ) );	
 	TestTrue( TEXT( "Maximum negative modifier" ),	
 		FDiceRoller::IsValidRequest( { 1, 20, -1000 } ) );
-
 	TestFalse( TEXT( "Count above maximum" ),
 		FDiceRoller::IsValidRequest( { 1001, 20, 0 } ) );
-
 	TestFalse( TEXT( "Sides above maximum" ),
 		FDiceRoller::IsValidRequest( { 1, 1001, 0 } ) );
-
 	TestFalse( TEXT( "Modifier above maximum" ),
 		FDiceRoller::IsValidRequest( { 1, 20, 1001 } ) );
-
 	TestFalse( TEXT( "Modifier below minimum" ),
 		FDiceRoller::IsValidRequest( { 1, 20, -1001 } ) );
 
@@ -183,7 +178,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 bool FDiceRollerNegativeModifierTest::RunTest( const FString& Parameters )
 {
 	FScriptedRandomSource Source ( { 2, 4 } );
-	const FDiceRollRequest Request { 2, 6, -3 };
+	constexpr FDiceRollRequest Request { 2, 6, -3 };
 	const auto Result = FDiceRoller::TryRoll( Request, Source );
 	
 	if( !TestTrue( TEXT( "Result exists" ), Result.IsSet() ) )
@@ -203,7 +198,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 bool FDiceRollerZeroTotalTest::RunTest( const FString& Parameters )
 {
 	FScriptedRandomSource Source ( { 4 } );
-	const FDiceRollRequest Request { 1, 6, -4 };
+	constexpr FDiceRollRequest Request { 1, 6, -4 };
 	const auto Result = FDiceRoller::TryRoll( Request, Source );
 	
 	if( !TestTrue( TEXT( "Result exists" ), Result.IsSet() ) )
@@ -223,7 +218,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 bool FDiceRollerNegativeTotalTest::RunTest( const FString& Parameters )
 {
 	FScriptedRandomSource Source ( { 4 } );
-	const FDiceRollRequest Request { 1, 6, -10 };
+	constexpr FDiceRollRequest Request { 1, 6, -10 };
 	const auto Result = FDiceRoller::TryRoll( Request, Source );
 	
 	if( !TestTrue( TEXT( "Result exists" ), Result.IsSet() ) )
@@ -246,7 +241,7 @@ bool FDiceRollerMaximumRequestTest::RunTest( const FString& Parameters )
 	Values.Init( 1000, 1000 );
 	
 	FScriptedRandomSource Source ( MoveTemp( Values ) );
-	const FDiceRollRequest Request { 1000, 1000, 1000 };
+	constexpr FDiceRollRequest Request { 1000, 1000, 1000 };
 	const auto Result = FDiceRoller::TryRoll( Request, Source );
 	
 	if( !TestTrue( TEXT( "Result exists" ), Result.IsSet() ) )
@@ -255,12 +250,9 @@ bool FDiceRollerMaximumRequestTest::RunTest( const FString& Parameters )
 	const FDiceRollResult& RollResult = Result.GetValue();
 	
 	TestEqual( TEXT( "Dice count" ), RollResult.Rolls.Num(), 1000 );
-
-	TestEqual(	TEXT( "Dice total" ),	RollResult.GetDiceTotal(), 1000000 );
-
-	TestEqual(	TEXT( "Final total" ),	RollResult.GetTotal(), 1001000 );
-	
-	TestEqual(	TEXT( "Consumed rolls" ),	Source.GetConsumedCount(), 1000 );
+	TestEqual( TEXT( "Dice total" ),	RollResult.GetDiceTotal(), 1000000 );
+	TestEqual( TEXT( "Final total" ),	RollResult.GetTotal(), 1001000 );	
+	TestEqual( TEXT( "Consumed rolls" ),	Source.GetConsumedCount(), 1000 );
 	return true;
 }// FDiceRollerMaximumRequestTest::RunTest
 
@@ -274,8 +266,8 @@ bool FDiceRollerZeroSeedTest::RunTest( const FString& Parameters )
 {
 	FRpgRandomSource FirstSource(0 );
 	FRpgRandomSource SecondSource( 0 );
+	constexpr FDiceRollRequest Request{ 5, 20, 0 };
 	
-	const FDiceRollRequest Request{ 5, 20, 0 };
 	for( int32 Ind = 0; Ind < 10; ++Ind )
 	{
 		const auto First = FDiceRoller::TryRoll( Request, FirstSource );
