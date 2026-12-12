@@ -311,4 +311,210 @@ bool FCheckResolverOverflowTest::RunTest( const FString& Parameters )
     return true;
 }// FCheckResolverOverflowTest::RunTest
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( 
+    FCheckResolverDetailedErrorsTest, "RPGRules.PF2e.CheckResolver.DetailedErrors",
+    EAutomationTestFlags::EditorContext | 
+    EAutomationTestFlags::ProductFilter )
+
+bool FCheckResolverDetailedErrorsTest::RunTest( const FString& Parameters )
+{
+    using EError = PF2e::ECheckResolveError;
+    using ERank = EProficiencyRank;
+    using EType = EModifierType;
+    
+    struct FTestCase
+    {
+        FString Name;
+        FCheckRequest Request;
+        EError ExpectedError;
+        int32 ExpectedConsumedCount;      
+        TArray<int32> Source;
+    };
+    
+    const FTestCase TestCases[] = 
+    {
+        {
+            TEXT( "Level 0" ),
+            { 0, 0, ERank::Untrained, 20 },
+            EError::InvalidProficiencyInput,
+            0,
+            { 10 }
+        },
+        {
+            TEXT( "Unknown Rank" ),
+            {
+                1, 0,
+                static_cast<ERank>( 255 ), 20
+            },
+            EError::InvalidProficiencyInput,
+            0,
+            { 10 }
+        },
+        {
+            TEXT( "Positive Untyped" ),
+            {
+                1, 0, ERank::Untrained, 20,
+                {
+                    { EType::Untyped, 1 }
+                }
+            },
+            EError::ModifierResolutionFailed,
+            0,
+            { 10 }
+        },
+        {
+            TEXT( "Overflow modifiers sum" ),
+            {
+                1, 0, ERank::Untrained, 20,
+                {
+                    { EType::Circumstance, MAX_int32 },
+                    { EType::Item, 1 }
+                }
+            },
+            EError::ModifierResolutionFailed,
+            0,
+            { 10 }
+        },
+        {
+            TEXT( "Empty RNG source" ),
+            { 1, 0, ERank::Untrained, 20 },
+            EError::DiceRollFailed,
+            0,
+            {}
+        },
+        {
+            TEXT( "RNG returns 21" ),
+            { 1, 0, ERank::Untrained, 20 },
+            EError::DiceRollFailed,
+            1,
+            { 21 }
+        },
+        {
+            TEXT( "Positive overflow total sum" ),
+            {
+                1, MAX_int32, ERank::Untrained, 20
+            },
+            EError::TotalOutOfRange,
+            1,
+            { 1 }
+        },
+        {
+            TEXT( "Negative overflow total sum" ),
+            {
+                1, MIN_int32, ERank::Untrained, 20,
+                {
+                    { EType::Circumstance, -11 }
+                }
+            },
+            EError::TotalOutOfRange,
+            1,
+            { 10 }
+        }   
+    };
+    
+    for( const auto& TestCase : TestCases )
+    {
+        FScriptedRandomSource Source( TestCase.Source );
+
+        const auto Result =
+            FCheckResolver::Resolve(
+                TestCase.Request, Source );
+
+        TestEqual( TestCase.Name + TEXT( " - Expected consumed count" ), Source.GetConsumedCount(),
+            TestCase.ExpectedConsumedCount );
+        TestFalse( TestCase.Name + TEXT( " - No result value" ), Result.HasValue() );
+
+        if( !TestTrue( TestCase.Name + TEXT( " - Result has error" ), Result.HasError() ) )        
+            continue;        
+
+        TestEqual( TestCase.Name + TEXT( " - Expected error" ), Result.GetError(), TestCase.ExpectedError );
+    }
+    
+    return true;
+}// FCheckResolverDetailedErrorsTest::RunTest
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+    FCheckResolverDetailedSuccessTest, "RPGRules.PF2e.CheckResolver.DetailedSuccess",
+    EAutomationTestFlags::EditorContext |
+    EAutomationTestFlags::ProductFilter )
+
+bool FCheckResolverDetailedSuccessTest::RunTest( const FString& Parameters )
+{
+     using EDegree = EDegreeOfSuccess;
+
+    struct FTestCase
+    {
+        FString Name;
+        int32 NaturalRoll;
+        EDegree ExpectedBaseDegree;
+        EDegree ExpectedFinalDegree;
+    };
+
+    const FCheckRequest Request
+    {
+        .CharacterLevel = 1,
+        .AttributeModifier = 0,
+        .ProficiencyRank = EProficiencyRank::Untrained,
+        .DifficultyClass = 15
+    };
+
+    const FTestCase TestCases[]
+    {
+        {
+            TEXT( "Critical Failure" ),
+            5,
+            EDegree::CriticalFailure,
+            EDegree::CriticalFailure
+        },
+        {
+            TEXT( "Failure" ),
+            10,
+            EDegree::Failure,
+            EDegree::Failure
+        },
+        {
+            TEXT( "Success" ),
+            15,
+            EDegree::Success,
+            EDegree::Success
+        },
+        {
+            TEXT( "Critical Success" ),
+            20,
+            EDegree::Success,
+            EDegree::CriticalSuccess
+        }
+    };
+
+    for( const auto& TestCase : TestCases )
+    {
+        FScriptedRandomSource Source( { TestCase.NaturalRoll } );
+
+        const auto Result = FCheckResolver::Resolve( Request, Source );
+
+        TestFalse( TestCase.Name + TEXT( " - No technical error" ), Result.HasError() );
+        TestEqual( TestCase.Name + TEXT( " - Consumed count" ), Source.GetConsumedCount(), 1 );
+
+        if( !TestTrue( TestCase.Name + TEXT( " - Result exists" ), Result.HasValue() ) )
+            continue;
+        
+        const auto& CheckResult = Result.GetValue();
+
+        TestEqual( TestCase.Name + TEXT( " - Natural roll" ), CheckResult.NaturalRoll, 
+            TestCase.NaturalRoll );
+
+        TestEqual( TestCase.Name + TEXT( " - Total result" ), CheckResult.TotalResult,
+            TestCase.NaturalRoll );
+
+        TestEqual( TestCase.Name + TEXT( " - Base degree" ), CheckResult.DegreeOfSuccess.BaseDegree,
+            TestCase.ExpectedBaseDegree );
+
+        TestEqual( TestCase.Name + TEXT( " - Final degree" ), CheckResult.DegreeOfSuccess.FinalDegree,
+            TestCase.ExpectedFinalDegree );
+    }
+
+    
+    return true;
+}// FCheckResolverDetailedSuccessTest::RunTest
+
 #endif

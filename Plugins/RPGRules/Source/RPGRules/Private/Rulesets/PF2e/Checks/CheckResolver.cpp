@@ -1,5 +1,6 @@
 #include "Rulesets/PF2e/Checks/CheckResolver.h"
 
+#include "Concepts/DynamicDelegate.h"
 #include "Templates/UnrealTemplate.h"
 
 #include "Dice/DiceTypes.h"
@@ -10,39 +11,47 @@
 
 namespace PF2e
 {
-    TOptional<FCheckResult> FCheckResolver::TryResolve( const FCheckRequest& Request,
-    IRPGRandomSource& RandomSource )
+    FCheckResolveResult FCheckResolver::Resolve( const FCheckRequest& Request, IRPGRandomSource& RandomSource )
     {
-        // Некорректные уровень, ранг и модификаторы отклоняются до броска
-        auto ProficiencyResult = FProficiencyCalculator::TryCalculateBonus( Request.CharacterLevel, Request.ProficiencyRank );
-        if( !ProficiencyResult.IsSet() )
-            return {};
+        using EError = ECheckResolveError;
         
-        auto ModifierResult = FModifierResolver::TryResolve( Request.Modifiers );
+        // Некорректные уровень, ранг и модификаторы отклоняются до броска
+        const auto ProficiencyResult = FProficiencyCalculator::TryCalculateBonus( Request.CharacterLevel,
+                Request.ProficiencyRank );
+
+        if( !ProficiencyResult.IsSet() )
+            return MakeError( EError::InvalidProficiencyInput );
+
+        auto ModifierResult =
+            FModifierResolver::TryResolve( Request.Modifiers );
+
         if( !ModifierResult.IsSet() )
-            return {};
+            return MakeError( EError::ModifierResolutionFailed );
 
         constexpr FDiceRollRequest DiceRequest{ 1, 20, 0 };
+
         const auto RollResult = FDiceRoller::TryRoll( DiceRequest, RandomSource );
-        
+
         if( !RollResult.IsSet() )
-            return {};
-        
+            return MakeError( EError::DiceRollFailed );
+
         const int32 NaturalRoll = RollResult->GetDiceTotal();
+        
         //Переполнение итогового результата обнаруживается после броска
-        const int64 TotalResult = static_cast<int64>( Request.AttributeModifier ) + NaturalRoll + 
-            ProficiencyResult.GetValue() + ModifierResult.GetValue().TotalModifier;
-        
+        const int64 TotalResult = static_cast<int64>( Request.AttributeModifier ) + NaturalRoll +
+            ProficiencyResult.GetValue() + ModifierResult->TotalModifier;
+
         if( TotalResult < MIN_int32 || TotalResult > MAX_int32 )
-            return {};
-                
-        const auto SuccessResult = FDegreeOfSuccessResolver::TryResolve( 
-            NaturalRoll, static_cast<int32>( TotalResult ), Request.DifficultyClass );
+            return MakeError( EError::TotalOutOfRange );
         
+        const auto SuccessResult =
+            FDegreeOfSuccessResolver::TryResolve( NaturalRoll, static_cast<int32>( TotalResult ), Request.DifficultyClass );
+
         if( !SuccessResult.IsSet() )
-            return {};
-        
-        FCheckResult CheckResult = {
+            return MakeError( EError::DegreeResolutionFailed );
+
+        FCheckResult CheckResult
+        {
             .NaturalRoll = NaturalRoll,
             .AttributeModifier = Request.AttributeModifier,
             .ProficiencyBonus = ProficiencyResult.GetValue(),
@@ -51,8 +60,19 @@ namespace PF2e
             .ModifierResolution = MoveTemp( ModifierResult.GetValue() ),
             .DegreeOfSuccess = SuccessResult.GetValue()
         };
+
+        return MakeValue( MoveTemp( CheckResult ) );
+    }// Resolver
+
+    TOptional<FCheckResult> FCheckResolver::TryResolve( const FCheckRequest& Request,
+                                                        IRPGRandomSource& RandomSource )
+    {
+        auto Result = Resolve( Request, RandomSource );
         
-        return TOptional<FCheckResult>( MoveTemp( CheckResult ) );
+        if( !Result.HasValue() )
+            return {};
+        
+        return TOptional<FCheckResult> ( Result.StealValue() );        
     }// FCheckResolver::TryResolve
 }
 
