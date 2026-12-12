@@ -75,4 +75,3 @@ namespace PF2e
         return TOptional<FCheckResult> ( Result.StealValue() );        
     }// FCheckResolver::TryResolve
 }
-
