@@ -23,7 +23,7 @@ public class RPGMechanicsSandbox : ModuleRules
 			"Slate",
 			"GameplayAbilities",
 			"GameplayTags",
-			"GameplayTasks", "GameplayAbilities"
+			"GameplayTasks"
 		});
 
 		PrivateDependencyModuleNames.Add( "RPGRules" );
