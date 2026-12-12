@@ -20,10 +20,13 @@ public class RPGMechanicsSandbox : ModuleRules
 			"GameplayStateTreeModule",
 			"Niagara",
 			"UMG",
-			"Slate"
+			"Slate",
+			"GameplayAbilities",
+			"GameplayTags",
+			"GameplayTasks", "GameplayAbilities"
 		});
 
-		PrivateDependencyModuleNames.AddRange(new string[] { "RpgRules" });
+		PrivateDependencyModuleNames.Add( "RPGRules" );
 
 		PublicIncludePaths.AddRange(new string[] {
 			"RPGMechanicsSandbox",
