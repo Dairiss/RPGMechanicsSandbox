@@ -1,5 +1,25 @@
 ﻿#include "Components/RPGCharacterStatsComponent.h"
+#include "Data/RPGCharacterStatsData.h"
 
+namespace
+{
+    bool IsValidProficiencyRank( ERPGProficiencyRank Rank )
+    {
+        using enum ERPGProficiencyRank;
+
+        switch( Rank )
+        {
+            case Untrained:
+            case Trained:
+            case Expert:
+            case Master:
+            case Legendary:
+                return true;
+        }
+
+        return false;
+    }
+}
 
 URPGCharacterStatsComponent::URPGCharacterStatsComponent()
 {
@@ -22,18 +42,26 @@ TOptional<ERPGProficiencyRank> URPGCharacterStatsComponent::TryGetProficiencyRan
         return {};
     
     const ERPGProficiencyRank* Rank = Proficiencies.Find( ProficiencyTag );
-    if( !Rank )
+    if( !Rank || !IsValidProficiencyRank( *Rank ) )
         return {};
-
-    switch( *Rank )
-    {
-        case ERPGProficiencyRank::Untrained:
-        case ERPGProficiencyRank::Trained:
-        case ERPGProficiencyRank::Expert:
-        case ERPGProficiencyRank::Master:
-        case ERPGProficiencyRank::Legendary:
-            return *Rank;
-        default:
-            return {};
-    }
+    
+    return *Rank;
 }// TryGetProficiencyRank
+
+bool URPGCharacterStatsComponent::TryApplyStatsData( const FRPGCharacterStatsData& Data )
+{
+    if( Data.CharacterLevel < 1 || Data.CharacterLevel > 20 )
+        return false;
+
+    for( const auto& Entry : Data.Proficiencies )
+    {
+        if( !Entry.Key.IsValid() || !IsValidProficiencyRank( Entry.Value ) )
+            return false;
+    }
+    
+    CharacterLevel = Data.CharacterLevel;
+    AttributeModifiers = Data.AttributeModifiers;
+    Proficiencies = Data.Proficiencies;
+       
+    return true;
+}// TryApplyStatsData

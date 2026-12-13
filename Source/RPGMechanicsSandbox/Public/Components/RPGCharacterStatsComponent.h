@@ -9,6 +9,7 @@
 #include "Data/RPGCharacterStatsTypes.h"
 #include "RPGCharacterStatsComponent.generated.h"
 
+struct FRPGCharacterStatsData;
 
 UCLASS( ClassGroup=( RPG ) )
 class RPGMECHANICSSANDBOX_API URPGCharacterStatsComponent : public UActorComponent
@@ -23,6 +24,8 @@ public:
     TOptional<int32> TryGetAttributeModifier( ERPGAttribute Attribute ) const;
     
     TOptional<ERPGProficiencyRank> TryGetProficiencyRank( FGameplayTag ProficiencyTag ) const;
+    
+    bool TryApplyStatsData( const FRPGCharacterStatsData& Data );
 
 private:
     
@@ -35,4 +38,5 @@ private:
     
     UPROPERTY( EditAnywhere, BlueprintReadOnly, Category = "RPG | Proficiencies", meta = ( AllowPrivateAccess = "true" ) )
     TMap<FGameplayTag, ERPGProficiencyRank> Proficiencies;    
+    
 };
