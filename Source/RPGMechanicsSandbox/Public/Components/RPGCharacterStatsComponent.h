@@ -36,7 +36,8 @@ private:
     UPROPERTY( EditAnywhere, BlueprintReadOnly, Category = "RPG | Attributes", meta = ( AllowPrivateAccess = "true" )  )
     FRPGAttributeModifiers AttributeModifiers;
     
-    UPROPERTY( EditAnywhere, BlueprintReadOnly, Category = "RPG | Proficiencies", meta = ( AllowPrivateAccess = "true" ) )
+    UPROPERTY( EditAnywhere, BlueprintReadOnly, Category = "RPG | Proficiencies", 
+        meta = ( AllowPrivateAccess = "true", Categories = "Proficiency" ) )
     TMap<FGameplayTag, ERPGProficiencyRank> Proficiencies;    
     
 };

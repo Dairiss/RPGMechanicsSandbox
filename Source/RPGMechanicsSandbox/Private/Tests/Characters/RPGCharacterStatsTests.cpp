@@ -4,14 +4,13 @@
 #include "Misc/AutomationTest.h"
 #include "UObject/UObjectGlobals.h"
 
-#include "Data/RPGCharacterStatsTypes.h"
 #include "Data/RPGCharacterStatsData.h"
+#include "Data/RPGCharacterStatsTypes.h"
+#include "GameplayTags/RPGGameplayTags.h"
 #include "Components/RPGCharacterStatsComponent.h"
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST( 
-    FRPGAttributeModifiersTest, "RPGMechanicsSandbox.Character.Stats.Attributes",
-    EAutomationTestFlags::EditorContext |
-    EAutomationTestFlags::ProductFilter )
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST( FRPGAttributeModifiersTest, "RPGMechanicsSandbox.Character.Stats.Attributes", EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter )
 
 bool FRPGAttributeModifiersTest::RunTest( const FString& Parameters )
 {
@@ -139,7 +138,7 @@ bool FRPGCharacterStatsApplyDataTest::RunTest( const FString& Parameters )
 
     VerifyOriginalState();
 
-    // Test 1. Не правильный лвл
+    // Test 1 Не правильный лвл
     {
         auto InvalidData = Data;
 
@@ -155,7 +154,7 @@ bool FRPGCharacterStatsApplyDataTest::RunTest( const FString& Parameters )
         VerifyOriginalState();
     }
 
-    // 2. Не правильный тег
+    // Test 2 Не правильный тег
     {
         auto InvalidData = Data;
 
@@ -166,7 +165,7 @@ bool FRPGCharacterStatsApplyDataTest::RunTest( const FString& Parameters )
         VerifyOriginalState();
     }
 
-    // 3. Не правильный ранк
+    // Test 3 Не правильный ранк
     {
         auto InvalidData = Data;
 
@@ -176,8 +175,28 @@ bool FRPGCharacterStatsApplyDataTest::RunTest( const FString& Parameters )
         TestFalse( TEXT( "Reject invalid rank" ), Stats->TryApplyStatsData( InvalidData ) );
         VerifyOriginalState();
     }
+    
+    // Test 4 Отклонение неправильной компоненты
+    {
+        auto InvalidData = Data;
+        InvalidData.CharacterLevel = 5;
+        InvalidData.Proficiencies.Add( RPGTags::Check_Skill_Thievery, ERank::Trained );
+        TestFalse( TEXT( "Reject wrong proficiency category" ), Stats->TryApplyStatsData( InvalidData ) );
 
-    // 4. Замена данных
+        VerifyOriginalState();
+    }
+    
+    // Test 5 Проверка невозможности использования самой категории в качестве владения
+    {
+        auto InvalidData = Data;
+        InvalidData.CharacterLevel = 5;
+        InvalidData.Proficiencies.Add( RPGTags::Proficiency_Skill, ERank::Trained );
+        TestFalse( TEXT( "Reject parent proficiency tag" ), Stats->TryApplyStatsData( InvalidData ) );
+
+        VerifyOriginalState();
+    }
+    
+    // Test 6 Замена данных
     {
         FRPGCharacterStatsData NewData;
 
@@ -196,6 +215,8 @@ bool FRPGCharacterStatsApplyDataTest::RunTest( const FString& Parameters )
         TestFalse( TEXT( "Old Thievery removed" ), Stats->TryGetProficiencyRank( ThieveryTag ).IsSet() );
         TestFalse( TEXT( "Old Athletics removed" ), Stats->TryGetProficiencyRank( AthleticsTag ).IsSet() );
     }
+    
+    
 
     return true;
 }// RunTest

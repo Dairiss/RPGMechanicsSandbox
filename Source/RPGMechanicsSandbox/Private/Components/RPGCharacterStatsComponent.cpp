@@ -1,6 +1,8 @@
 ﻿#include "Components/RPGCharacterStatsComponent.h"
+
 #include "Data/RPGCharacterStatsData.h"
 #include "Rulesets/PF2e/PF2eConstants.h"
+#include "GameplayTags/RPGGameplayTags.h"
 
 namespace
 {
@@ -39,7 +41,7 @@ TOptional<int32> URPGCharacterStatsComponent::TryGetAttributeModifier( ERPGAttri
 
 TOptional<ERPGProficiencyRank> URPGCharacterStatsComponent::TryGetProficiencyRank( FGameplayTag ProficiencyTag ) const
 {
-    if( !ProficiencyTag.IsValid() )
+    if( !RPGTags::IsProficiencyTag( ProficiencyTag ))
         return {};
     
     const ERPGProficiencyRank* Rank = Proficiencies.Find( ProficiencyTag );
@@ -56,7 +58,7 @@ bool URPGCharacterStatsComponent::TryApplyStatsData( const FRPGCharacterStatsDat
 
     for( const auto& Entry : Data.Proficiencies )
     {
-        if( !Entry.Key.IsValid() || !IsValidProficiencyRank( Entry.Value ) )
+        if( !RPGTags::IsProficiencyTag( Entry.Key ) || !IsValidProficiencyRank( Entry.Value ) )
             return false;
     }
     

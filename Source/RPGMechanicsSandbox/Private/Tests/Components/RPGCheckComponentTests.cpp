@@ -10,6 +10,8 @@
 #include "Components/RPGCheckComponent.h"
 #include "Components/RPGCharacterStatsComponent.h"
 
+#include "GameplayTags/RPGGameplayTags.h"
+
 #include "Data/RPGCharacterStatsData.h"
 #include "Data/Skills/RPGSkillDefinition.h"
 
@@ -213,9 +215,7 @@ bool FRPGCheckComponentPrepareTest::RunTest( const FString& Parameters )
 
     // Создание test world
     FTestWorldWrapper TestWorld;
-    if( !TestTrue(
-        TEXT( "Create test world" ),
-        TestWorld.CreateTestWorld( EWorldType::Game ) ) )
+    if( !TestTrue( TEXT( "Create test world" ), TestWorld.CreateTestWorld( EWorldType::Game ) ) )
     {
         TestWorld.ForwardErrorMessages( this );
         return false;
@@ -352,8 +352,15 @@ bool FRPGCheckComponentPrepareTest::RunTest( const FString& Parameters )
         TestEqual( TestCase.Name + TEXT( " - Final degree" ), Result.DegreeOfSuccess.FinalDegree,
             TestCase.ExpectedDegree );
     }
+    
+    // Test 3 Неправильная категория проверки
+    const auto* InvalidSkill = CreateSkillDefinition( RPGTags::Proficiency_Skill_Thievery,
+        RPGTags::Check_Attribute_Dexterity, ERPGAttribute::Dexterity );
 
-    // 3. Пропущено proficiency
+    VerifyPreparationError( TEXT( "Invalid check category" ), Check->PrepareSkillCheck(
+            InvalidSkill, DifficultyClass ), EError::InvalidSkillDefinition );
+
+    // Test 4 Пропущено proficiency
     Data.Proficiencies.Remove( Thievery->ProficiencyTag );
     if( !TestTrue( TEXT( "Apply data without Thievery" ), Stats->TryApplyStatsData( Data ) ) )
         return false;

@@ -1,5 +1,6 @@
 ﻿#include "Components/RPGCheckComponent.h"
 
+#include "Checks/RPGCheckContext.h"
 #include "Subsystems/RPGRandomSubsystem.h"
 #include "Data/Skills/RPGSkillDefinition.h"
 #include "RulesBridge/RPGRulesConversion.h"
@@ -25,12 +26,12 @@ FRPGPrepareCheckResult URPGCheckComponent::PrepareSkillCheck( const URPGSkillDef
 {
     using EError = ERPGCheckPreparationError;
     
-    if(!IsValid( SkillDefinition ) )
-        return MakeError( EError::MissingSkillDefinition );
+    const auto ContextResult = RPGChecks::BuildSkillCheckContext( SkillDefinition );
     
-    if( !SkillDefinition->ProficiencyTag.IsValid() ||
-        !SkillDefinition->CheckTag.IsValid() )
-        return MakeError( EError::InvalidSkillDefinition );
+    if( ContextResult.HasError() )
+        return MakeError( ContextResult.GetError() );
+    
+    const auto& Context = ContextResult.GetValue();
     
     const AActor* Owner = GetOwner();
     
@@ -42,12 +43,12 @@ FRPGPrepareCheckResult URPGCheckComponent::PrepareSkillCheck( const URPGSkillDef
     if( !IsValid( Stats ) )
         return MakeError( EError::MissingCharacterStats );
     
-    const auto AttributeModifier = Stats->TryGetAttributeModifier( SkillDefinition->DefaultAttribute );
+    const auto AttributeModifier = Stats->TryGetAttributeModifier( Context.Attribute );
     
     if( !AttributeModifier.IsSet() )
         return MakeError( EError::InvalidAttribute );
     
-    const auto ProficiencyRank = Stats->TryGetProficiencyRank( SkillDefinition->ProficiencyTag );
+    const auto ProficiencyRank = Stats->TryGetProficiencyRank( Context.ProficiencyTag );
     
     if( !ProficiencyRank.IsSet() )
         return MakeError( EError::MissingOrInvalidProficiency );
