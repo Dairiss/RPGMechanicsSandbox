@@ -29,10 +29,7 @@ void ARPGCharacterBase::BeginPlay()
 {
     AbilitySystemComponent->InitAbilityActorInfo( this, this );
     
-    Super::BeginPlay();
-    
-    TestSkillCheck();
-    
+    Super::BeginPlay();    
 }// BeginPlay
 
 void ARPGCharacterBase::NotifyControllerChanged()
