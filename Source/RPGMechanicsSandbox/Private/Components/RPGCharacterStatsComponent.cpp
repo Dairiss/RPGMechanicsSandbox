@@ -1,5 +1,6 @@
 ﻿#include "Components/RPGCharacterStatsComponent.h"
 #include "Data/RPGCharacterStatsData.h"
+#include "Rulesets/PF2e/PF2eConstants.h"
 
 namespace
 {
@@ -50,7 +51,7 @@ TOptional<ERPGProficiencyRank> URPGCharacterStatsComponent::TryGetProficiencyRan
 
 bool URPGCharacterStatsComponent::TryApplyStatsData( const FRPGCharacterStatsData& Data )
 {
-    if( Data.CharacterLevel < 1 || Data.CharacterLevel > 20 )
+    if( !PF2e::IsValidCharacterLevel( Data.CharacterLevel ) )
         return false;
 
     for( const auto& Entry : Data.Proficiencies )

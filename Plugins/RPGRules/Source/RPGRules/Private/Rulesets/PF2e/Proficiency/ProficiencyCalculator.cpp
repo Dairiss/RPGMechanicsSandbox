@@ -1,10 +1,11 @@
 #include "Rulesets/PF2e/Proficiency/ProficiencyCalculator.h"
+#include "Rulesets/PF2e/PF2eConstants.h"
 
 namespace PF2e
 {
     TOptional<int32> FProficiencyCalculator::TryCalculateBonus( int32 CharacterLevel, EProficiencyRank Rank )
     {
-        if( !IsValidLevel( CharacterLevel ) )
+        if( !IsValidCharacterLevel( CharacterLevel ) )
             return {};
 
         using enum EProficiencyRank;
@@ -16,16 +17,10 @@ namespace PF2e
             case Expert:
             case Master:
             case Legendary:
-                return TOptional<int32>( CharacterLevel + static_cast<int32>( Rank ) * 2);
+                return TOptional<int32>( CharacterLevel + static_cast<int32>( Rank ) * Constants::ProficiencyBonusPerRank );
             default:
                 return {};            
         }
     }// ProficiencyCalculator::TryCalculateBonus
-
-    bool FProficiencyCalculator::IsValidLevel( int32 CharacterLevel )
-    {
-        // Поддерживаются стандартные уровни игровых персонажей 1–20
-        return ( CharacterLevel >= MinCharacterLevel && CharacterLevel <= MaxCharacterLevel );
-    }// ProficiencyCalculator::IsValidLevel
 }
 

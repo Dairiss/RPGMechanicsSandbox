@@ -5,7 +5,7 @@
 #include "UObject/ObjectMacros.h"
 #include "RPGCharacterStatsTypes.generated.h"
 
-UENUM(BlueprintType)
+UENUM( BlueprintType )
 enum class ERPGAttribute : uint8 
 {
     Strength,
@@ -16,7 +16,7 @@ enum class ERPGAttribute : uint8
     Charisma
 };
 
-USTRUCT(BlueprintType )
+USTRUCT( BlueprintType )
 struct FRPGAttributeModifiers
 {
     GENERATED_BODY()

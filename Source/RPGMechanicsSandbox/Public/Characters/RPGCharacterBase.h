@@ -8,7 +8,6 @@
 class UAbilitySystemComponent;
 class URPGCharacterStatsComponent;
 class URPGCheckComponent;
-class URPGSkillDefinition;
 
 UCLASS( Abstract )
 class RPGMECHANICSSANDBOX_API ARPGCharacterBase : public ACharacter,

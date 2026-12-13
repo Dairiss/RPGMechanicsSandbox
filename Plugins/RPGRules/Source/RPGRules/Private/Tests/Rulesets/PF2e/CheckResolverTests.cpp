@@ -512,9 +512,45 @@ bool FCheckResolverDetailedSuccessTest::RunTest( const FString& Parameters )
         TestEqual( TestCase.Name + TEXT( " - Final degree" ), CheckResult.DegreeOfSuccess.FinalDegree,
             TestCase.ExpectedFinalDegree );
     }
-
     
     return true;
 }// FCheckResolverDetailedSuccessTest::RunTest
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+    FCheckResolverErrorLexToStringTest,
+    "RPGRules.PF2e.Checks.ErrorLexToString",
+    EAutomationTestFlags::EditorContext |
+    EAutomationTestFlags::ProductFilter )
+
+
+bool FCheckResolverErrorLexToStringTest::RunTest(
+    const FString& Parameters )
+{
+    using EError = PF2e::ECheckResolveError;
+
+    struct FTestCase
+    {
+        EError Error;
+        const TCHAR* ExpectedText;
+    };
+
+    const FTestCase TestCases[]
+    {
+        { EError::InvalidProficiencyInput, TEXT( "InvalidProficiencyInput" ) },
+        { EError::ModifierResolutionFailed, TEXT( "ModifierResolutionFailed" ) },
+        { EError::DiceRollFailed, TEXT( "DiceRollFailed" ) },
+        { EError::TotalOutOfRange, TEXT( "TotalOutOfRange" ) },
+        { EError::DegreeResolutionFailed, TEXT( "DegreeResolutionFailed" ) },
+        { static_cast<EError>( 255 ), TEXT( "UnknownCheckResolveError" ) }
+    };
+
+    for( const auto& TestCase : TestCases )
+    {
+        TestEqual( FString::Printf( TEXT( "Error %d" ), static_cast<int32>( TestCase.Error ) ),
+            FString( PF2e::LexToString( TestCase.Error ) ), FString( TestCase.ExpectedText ) );
+    }
+
+    return true;
+}// RunTest
 
 #endif

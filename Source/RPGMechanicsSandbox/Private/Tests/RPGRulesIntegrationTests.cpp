@@ -5,7 +5,7 @@
 #include "Random/RPGRandomSource.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST( 
-	FRpgRulesIntegrationTest, "RPGMechanicsSandBox.Integration.RPGRules",
+	FRpgRulesIntegrationTest, "RPGMechanicsSandbox.Integration.RPGRules",
 	EAutomationTestFlags:: EditorContext |
 	EAutomationTestFlags::ProductFilter)
 

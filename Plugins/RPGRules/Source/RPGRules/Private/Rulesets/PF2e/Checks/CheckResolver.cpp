@@ -1,10 +1,11 @@
 #include "Rulesets/PF2e/Checks/CheckResolver.h"
 
-#include "Concepts/DynamicDelegate.h"
 #include "Templates/UnrealTemplate.h"
 
 #include "Dice/DiceTypes.h"
 #include "Dice/DiceRoller.h"
+
+#include "Rulesets/PF2e/PF2eConstants.h"
 #include "Rulesets/PF2e/Modifiers/ModifierResolver.h"
 #include "Rulesets/PF2e/Checks/DegreeOfSuccessResolver.h"
 #include "Rulesets/PF2e/Proficiency/ProficiencyCalculator.h"
@@ -14,7 +15,7 @@ namespace PF2e
     FCheckResolveResult FCheckResolver::Resolve( const FCheckRequest& Request, IRPGRandomSource& RandomSource )
     {
         using EError = ECheckResolveError;
-        // Временная строка
+        
         // Некорректные уровень, ранг и модификаторы отклоняются до броска
         const auto ProficiencyResult = FProficiencyCalculator::TryCalculateBonus( Request.CharacterLevel,
                 Request.ProficiencyRank );
@@ -28,7 +29,7 @@ namespace PF2e
         if( !ModifierResult.IsSet() )
             return MakeError( EError::ModifierResolutionFailed );
 
-        constexpr FDiceRollRequest DiceRequest{ 1, 20, 0 };
+        constexpr FDiceRollRequest DiceRequest{ 1, Constants::CheckDiceSides, 0 };
 
         const auto RollResult = FDiceRoller::TryRoll( DiceRequest, RandomSource );
 

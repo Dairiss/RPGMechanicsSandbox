@@ -5,8 +5,7 @@
 #include "Templates/UnrealTemplate.h"
 #include "Random/IRPGRandomSource.h"
 
-class 
-FScriptedRandomSource final : public IRPGRandomSource
+class FScriptedRandomSource final : public IRPGRandomSource
 {		
 public:
     explicit FScriptedRandomSource( TArray<int32> InValues ) : Values( MoveTemp( InValues ) )

@@ -1,17 +1,19 @@
 ﻿#if WITH_DEV_AUTOMATION_TESTS
 
+#include "Misc/AutomationTest.h"
+
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
-#include "Misc/AutomationTest.h"
 #include "UObject/UObjectGlobals.h"
-#include "Tests/AutomationCommon.h"
 
 #include "Components/RPGCheckTypes.h"
 #include "Components/RPGCheckComponent.h"
 #include "Components/RPGCharacterStatsComponent.h"
+
 #include "Data/RPGCharacterStatsData.h"
 #include "Data/Skills/RPGSkillDefinition.h"
 
+#include "Tests/AutomationCommon.h"
 #include "Tests/Helpers/FixedCheckRandomSource.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST( 
@@ -52,7 +54,7 @@ bool FRPGCheckComponentResolveSuccessTest::RunTest( const FString& Parameters )
         { TEXT( "Critical Success" ), 20, 27, EDegree::CriticalSuccess }
     };
     
-    for( auto TestCase : TestCases )
+    for( const auto& TestCase : TestCases )
     {
         FFixedCheckRandomSource Source( TestCase.NaturalRoll );
         
@@ -77,7 +79,7 @@ bool FRPGCheckComponentResolveSuccessTest::RunTest( const FString& Parameters )
 }// FRPGCheckComponentResolveSuccessTest::RunTest
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
-    FRPGCheckComponentCoreErrorTest, "RPGMechanicsSandbox.CheckComponent.CoreError",
+    FRPGCheckComponentCoreErrorTest, "RPGMechanicsSandbox.CheckComponent.Resolve.CoreErrors",
     EAutomationTestFlags::EditorContext |
     EAutomationTestFlags::ProductFilter )
 
@@ -153,53 +155,42 @@ bool FRPGCheckComponentDependencyErrorsTest::RunTest( const FString& Parameters 
     if( !TestNotNull( TEXT( "Check Component" ), Component ) )
         return false;
 
-    // Test 1. Отсутствует определение навыка.
+    const auto VerifyError = [&]( const FString& Name, const FRPGSkillCheckResult& Result, auto ExpectedError )
     {
-        using EError = ERPGCheckPreparationError;
+        using EError = decltype( ExpectedError );
 
-        if( const auto Result = Component->ResolveSkillCheck( nullptr, 20 ); 
-            TestTrue( TEXT( "Missing skill - Has error" ), Result.HasError() ) )
-        {
-            if( const auto* Error = Result.GetError().TryGet<EError>(); 
-                TestNotNull( TEXT( "Preparation error type" ), Error ) )
-                TestEqual( TEXT( "Missing skill error" ), *Error, EError::MissingSkillDefinition );            
-        }
-    }
+        TestFalse( Name + TEXT( " - Has value" ), Result.HasValue() );
+        if( !TestTrue( Name + TEXT( " - Has error" ), Result.HasError() ) )
+            return;        
+
+        const auto* Error = Result.GetError().TryGet<EError>();
+        if( !TestNotNull( Name + TEXT( " - Error type" ), Error ) )
+            return;
+        
+        TestEqual( Name + TEXT( " - Error value" ), *Error, ExpectedError );
+    };
+    
+    // Test 1. Отсутствует определение навыка.
+    VerifyError( TEXT( "Missing skill" ), Component->ResolveSkillCheck( nullptr, 20 ),
+        ERPGCheckPreparationError::MissingSkillDefinition );
 
     // Test 2. Не правильное определение навыка
-    {
-        using EError = ERPGCheckPreparationError;
-        const auto* SkillDefinition = NewObject<URPGSkillDefinition>();
+    const auto* SkillDefinition = NewObject<URPGSkillDefinition>();
 
-        if( const auto Result = Component->ResolveSkillCheck( SkillDefinition, 20 ); 
-            TestTrue( TEXT( "Invalid skill - Has error" ), Result.HasError() ) )
-        {
-            if( const auto* Error = Result.GetError().TryGet<EError>(); 
-                TestNotNull( TEXT( "Preparation error type" ), Error ) )
-                TestEqual( TEXT( "Invalid skill error" ), *Error, EError::InvalidSkillDefinition );
-        }
-    }
+    VerifyError( TEXT( "Invalid skill" ), Component->ResolveSkillCheck( SkillDefinition, 20 ),
+        ERPGCheckPreparationError::InvalidSkillDefinition );
 
     // 3. Отсутствует World.
+    const PF2e::FCheckRequest Request
     {
-        using EError = ERPGCheckRuntimeError;
-        const PF2e::FCheckRequest Request
-        {
-            .CharacterLevel = 1,
-            .AttributeModifier = 0,
-            .ProficiencyRank =
-                PF2e::EProficiencyRank::Untrained,
-            .DifficultyClass = 20
-        };
+        .CharacterLevel = 1,
+        .AttributeModifier = 0,
+        .ProficiencyRank = PF2e::EProficiencyRank::Untrained,
+        .DifficultyClass = 20
+    };
 
-        if( const auto Result = Component->ResolvePreparedCheck( Request ); 
-            TestTrue( TEXT( "Missing world - Has error" ), Result.HasError() ) )
-        {
-            if( const auto* Error = Result.GetError().TryGet<EError>(); 
-                TestNotNull( TEXT( "Runtime error type" ), Error ) )
-                TestEqual( TEXT( "Missing world error" ), *Error, EError::MissingWorld );            
-        }
-    }
+    VerifyError( TEXT( "Missing world" ), Component->ResolvePreparedCheck( Request ),
+        ERPGCheckRuntimeError::MissingWorld );
 
     return true;
 }// RunTest
@@ -217,21 +208,24 @@ bool FRPGCheckComponentPrepareTest::RunTest( const FString& Parameters )
     using EDegree = PF2e::EDegreeOfSuccess;
     using EError = ERPGCheckPreparationError;
 
-    FTestWorldWrapper TestWorld;
+    constexpr int32 DifficultyClass = 20;
+    constexpr int32 NaturalRoll = 15;
 
-    if( !TestTrue( TEXT( "Create test world" ), TestWorld.CreateTestWorld( EWorldType::Game ) ) )
+    // Создание test world
+    FTestWorldWrapper TestWorld;
+    if( !TestTrue(
+        TEXT( "Create test world" ),
+        TestWorld.CreateTestWorld( EWorldType::Game ) ) )
     {
         TestWorld.ForwardErrorMessages( this );
         return false;
     }
 
     UWorld* World = TestWorld.GetTestWorld();
-
     if( !TestNotNull( TEXT( "World" ), World ) )
         return false;
 
     AActor* Actor = World->SpawnActor<AActor>();
-
     if( !TestNotNull( TEXT( "Test actor" ), Actor ) )
         return false;
 
@@ -240,32 +234,52 @@ bool FRPGCheckComponentPrepareTest::RunTest( const FString& Parameters )
     Actor->AddInstanceComponent( Check );
     Check->RegisterComponent();
 
-    // Создание определение навыка.
-    auto* Thievery = NewObject<URPGSkillDefinition>( Actor );
-
-    Thievery->ProficiencyTag = FGameplayTag::RequestGameplayTag( FName( TEXT( "Proficiency.Skill.Thievery" ) ) );
-    Thievery->CheckTag = FGameplayTag::RequestGameplayTag( FName( TEXT( "Check.Skill.Thievery" ) ) );
-    Thievery->DefaultAttribute = ERPGAttribute::Dexterity;
-
-    auto* Athletics = NewObject<URPGSkillDefinition>( Actor );
-
-    Athletics->ProficiencyTag = FGameplayTag::RequestGameplayTag( FName( TEXT( "Proficiency.Skill.Athletics" ) ) );
-    Athletics->CheckTag = FGameplayTag::RequestGameplayTag( FName( TEXT( "Check.Skill.Athletics" ) ) );
-    Athletics->DefaultAttribute = ERPGAttribute::Strength;
-
-    // 1. Отсутствует Stats Component.
+    // Хелпер для создания определения скилов
+    const auto CreateSkillDefinition = [Actor](
+        FGameplayTag ProficiencyTag,
+        FGameplayTag CheckTag,
+        ERPGAttribute Attribute )
     {
-        const auto Result = Check->PrepareSkillCheck( Thievery, 20 );
+        auto* Skill = NewObject<URPGSkillDefinition>( Actor );
 
-        if( TestTrue( TEXT( "Missing stats - Has error" ), Result.HasError() ) )
-            TestEqual( TEXT( "Missing stats error" ), Result.GetError(), EError::MissingCharacterStats );
-    }
-    
-    // Создание и настройка Stats Component.
+        Skill->ProficiencyTag = ProficiencyTag;
+        Skill->CheckTag = CheckTag;
+        Skill->DefaultAttribute = Attribute;
+
+        return Skill;
+    };
+
+    // Хелпер для подготовки верификации ошибок
+    const auto VerifyPreparationError = [this]( const FString& Name, const FRPGPrepareCheckResult& Result,
+        EError ExpectedError )
+    {
+        TestFalse( Name + TEXT( " - Has value" ), Result.HasValue() );
+        if( !TestTrue( Name + TEXT( " - Has error" ), Result.HasError() ) )        
+            return;        
+
+        TestEqual( Name + TEXT( " - Error value" ), Result.GetError(), ExpectedError );
+    };
+
+
+    // Создаем определение навыка
+    const auto* Thievery = CreateSkillDefinition( FGameplayTag::RequestGameplayTag(
+            FName( TEXT( "Proficiency.Skill.Thievery" ) ) ), FGameplayTag::RequestGameplayTag(
+            FName( TEXT( "Check.Skill.Thievery" ) ) ), ERPGAttribute::Dexterity );
+
+    const auto* Athletics = CreateSkillDefinition(
+        FGameplayTag::RequestGameplayTag( FName( TEXT( "Proficiency.Skill.Athletics" ) ) ),
+        FGameplayTag::RequestGameplayTag( FName( TEXT( "Check.Skill.Athletics" ) ) ), ERPGAttribute::Strength );
+
+    // 1. Пропущенный Stats Component
+    VerifyPreparationError( TEXT( "Missing stats" ), Check->PrepareSkillCheck( Thievery, DifficultyClass ),
+        EError::MissingCharacterStats );
+
+    // Создаем Stats Component
     auto* Stats = NewObject<URPGCharacterStatsComponent>( Actor );
     Actor->AddInstanceComponent( Stats );
     Stats->RegisterComponent();
 
+    // Создаем статы персонажа
     FRPGCharacterStatsData Data;
     Data.CharacterLevel = 1;
     Data.AttributeModifiers.Dexterity = 4;
@@ -273,10 +287,10 @@ bool FRPGCheckComponentPrepareTest::RunTest( const FString& Parameters )
     Data.Proficiencies.Add( Thievery->ProficiencyTag, ERank::Trained );
     Data.Proficiencies.Add( Athletics->ProficiencyTag, ERank::Untrained );
 
-    if( !TestTrue( TEXT( "Apply stats data" ), Stats->TryApplyStatsData( Data ) ) )
-        return false;  
-
-    // 2. Корректные скил чеки.
+    if( !TestTrue( TEXT( "Apply stats data" ), Stats->TryApplyStatsData( Data ) ) )    
+        return false;
+    
+    // 2. Корректные скил чеки
     struct FTestCase
     {
         FString Name;
@@ -295,57 +309,99 @@ bool FRPGCheckComponentPrepareTest::RunTest( const FString& Parameters )
     {
         { TEXT( "Thievery" ), Thievery, 4, ECoreRank::Trained,
             3, 22, EDegree::Success },
-        { TEXT( "Athletics" ), Athletics, 1, ECoreRank::Untrained,
-            0, 16, EDegree::Failure }
+        { TEXT( "Athletics" ), Athletics, 1,
+            ECoreRank::Untrained, 0, 16, EDegree::Failure }
     };
-
-    constexpr int32 DifficultyClass = 20;
-    constexpr int32 NaturalRoll = 15;
 
     for( const auto& TestCase : TestCases )
     {
         const auto Prepared = Check->PrepareSkillCheck( TestCase.SkillDefinition, DifficultyClass );
+        TestFalse( TestCase.Name + TEXT( " - Preparation has error" ), Prepared.HasError() );
 
         if( !TestTrue( TestCase.Name + TEXT( " - Prepared value" ), Prepared.HasValue() ) )        
-            continue;
-        
-        const auto& Request = Prepared.GetValue();
+            continue;       
 
+        // Подтверждение подготовленного запроса
+        const auto& Request = Prepared.GetValue();
         TestEqual( TestCase.Name + TEXT( " - Character level" ), Request.CharacterLevel, 1 );
-        TestEqual( TestCase.Name + TEXT( " - Attribute" ), Request.AttributeModifier, 
+        TestEqual( TestCase.Name + TEXT( " - Attribute" ), Request.AttributeModifier,
             TestCase.ExpectedAttribute );
         TestEqual( TestCase.Name + TEXT( " - Proficiency rank" ), Request.ProficiencyRank,
             TestCase.ExpectedRank );
         TestEqual( TestCase.Name + TEXT( " - DC" ), Request.DifficultyClass, DifficultyClass );
         TestEqual( TestCase.Name + TEXT( " - Modifiers count" ), Request.Modifiers.Num(), 0 );
-        
+
+        // Подготовленная проверка
         FFixedCheckRandomSource Source( NaturalRoll );
         const auto Resolved = Check->ResolvePreparedCheck( Request, Source );
-
         TestEqual( TestCase.Name + TEXT( " - RNG calls" ), Source.GetCallCount(), 1 );
+        TestFalse( TestCase.Name + TEXT( " - Resolution has error" ), Resolved.HasError() );
 
         if( !TestTrue( TestCase.Name + TEXT( " - Resolved value" ), Resolved.HasValue() ) )
             continue;        
 
+        // Подтверждение результатов
         const auto& Result = Resolved.GetValue();
-
-        TestEqual( TestCase.Name + TEXT( " - Proficiency bonus" ), Result.ProficiencyBonus, 
+        TestEqual( TestCase.Name + TEXT( " - Natural roll" ), Result.NaturalRoll, NaturalRoll );
+        TestEqual( TestCase.Name + TEXT( " - Result attribute" ), Result.AttributeModifier,
+            TestCase.ExpectedAttribute );
+        TestEqual( TestCase.Name + TEXT( " - Proficiency bonus" ), Result.ProficiencyBonus,
             TestCase.ExpectedProficiency );
+        TestEqual( TestCase.Name + TEXT( " - Result DC" ), Result.DifficultyClass, DifficultyClass );
         TestEqual( TestCase.Name + TEXT( " - Total" ), Result.TotalResult, TestCase.ExpectedTotal );
         TestEqual( TestCase.Name + TEXT( " - Final degree" ), Result.DegreeOfSuccess.FinalDegree,
             TestCase.ExpectedDegree );
     }
-    
-    // 3. Отсутствие proficiency.
-    Data.Proficiencies.Remove( Thievery->ProficiencyTag );
 
+    // 3. Пропущено proficiency
+    Data.Proficiencies.Remove( Thievery->ProficiencyTag );
     if( !TestTrue( TEXT( "Apply data without Thievery" ), Stats->TryApplyStatsData( Data ) ) )
         return false;
+    
+    VerifyPreparationError( TEXT( "Missing proficiency" ), 
+        Check->PrepareSkillCheck( Thievery, DifficultyClass ), EError::MissingOrInvalidProficiency );
+    
+    return true;
+}// RunTest
 
-    if( const auto MissingRankResult = Check->PrepareSkillCheck( Thievery, 20 ); 
-        TestTrue( TEXT( "Missing proficiency - Has error" ), MissingRankResult.HasError() ) )
-        TestEqual( TEXT( "Missing proficiency error" ), MissingRankResult.GetError(),
-            EError::MissingOrInvalidProficiency );
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+    FRPGSkillCheckErrorLexToStringTest,
+    "RPGMechanicsSandbox.CheckComponent.ErrorLexToString",
+    EAutomationTestFlags::EditorContext |
+    EAutomationTestFlags::ProductFilter )
+
+
+bool FRPGSkillCheckErrorLexToStringTest::RunTest(
+    const FString& Parameters )
+{
+    struct FTestCase
+    {
+        FRPGSkillCheckError Error;
+        FString ExpectedText;
+    };
+
+    using EPreparation = ERPGCheckPreparationError;
+    using ERuntime = ERPGCheckRuntimeError;
+    using ECore = PF2e::ECheckResolveError;
+
+    const FTestCase TestCases[]
+    {
+        { FRPGSkillCheckError( TInPlaceType<EPreparation>{}, EPreparation::MissingOrInvalidProficiency ),
+            TEXT( "Preparation: MissingOrInvalidProficiency" ) },
+        { FRPGSkillCheckError(TInPlaceType<ERuntime>{}, ERuntime::MissingRandomSubsystem ),
+            TEXT( "Runtime: MissingRandomSubsystem" ) },
+        { FRPGSkillCheckError( TInPlaceType<ECore>{}, ECore::DiceRollFailed ),
+            TEXT( "Core: DiceRollFailed" ) },
+        { FRPGSkillCheckError( TInPlaceType<EPreparation>{}, static_cast<EPreparation>( 255 ) ),
+            TEXT( "Preparation: UnknownCheckPreparationError" ) },
+        { FRPGSkillCheckError( TInPlaceType<ERuntime>{}, static_cast<ERuntime>( 255 ) ),
+            TEXT( "Runtime: UnknownCheckRuntimeError" ) },
+        { FRPGSkillCheckError( TInPlaceType<ECore>{}, static_cast<ECore>( 255 ) ), 
+            TEXT( "Core: UnknownCheckResolveError" ) }
+    };
+
+    for( const auto& TestCase : TestCases )
+        TestEqual( TestCase.ExpectedText, LexToString( TestCase.Error ), TestCase.ExpectedText );
     
     return true;
 }// RunTest

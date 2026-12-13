@@ -3,6 +3,7 @@
 #include "CoreTypes.h"
 #include "Misc/TVariant.h"
 #include "Templates/ValueOrError.h"
+#include "Containers/UnrealString.h"
 
 #include "Rulesets/PF2e/Checks/CheckResolverTypes.h"
 
@@ -25,6 +26,11 @@ enum class ERPGCheckRuntimeError : uint8
     MissingRandomSource
 };
 
+
 using FRPGPrepareCheckResult = TValueOrError<PF2e::FCheckRequest, ERPGCheckPreparationError>;
 using FRPGSkillCheckError = TVariant<ERPGCheckPreparationError,ERPGCheckRuntimeError, PF2e::ECheckResolveError>;
 using FRPGSkillCheckResult = TValueOrError<PF2e::FCheckResult, FRPGSkillCheckError>;
+
+const TCHAR* LexToString( ERPGCheckPreparationError Error);
+const TCHAR* LexToString( ERPGCheckRuntimeError Error);
+FString LexToString( const FRPGSkillCheckError& Error);

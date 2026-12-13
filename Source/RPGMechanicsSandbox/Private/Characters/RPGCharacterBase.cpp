@@ -2,7 +2,7 @@
 #include "AbilitySystemComponent.h"
 
 #include "Components/RPGCheckComponent.h"
-#include "Components/RpgCharacterStatsComponent.h"
+#include "Components/RPGCharacterStatsComponent.h"
 
 
 

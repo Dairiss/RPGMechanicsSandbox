@@ -5,20 +5,20 @@ namespace RPGRulesConversion
     TOptional<PF2e::EProficiencyRank> TryToCore( ERPGProficiencyRank Rank )
     {
         using enum ERPGProficiencyRank;
-        using FCoreRank = PF2e::EProficiencyRank;
+        using ECoreRank = PF2e::EProficiencyRank;
 
         switch( Rank )
         {
             case Untrained:
-                return FCoreRank::Untrained;
+                return ECoreRank::Untrained;
             case Trained:
-                return FCoreRank::Trained;
+                return ECoreRank::Trained;
             case Expert:
-                return FCoreRank::Expert;
+                return ECoreRank::Expert;
             case Master:
-                return FCoreRank::Master;
+                return ECoreRank::Master;
             case Legendary:
-                return FCoreRank::Legendary;
+                return ECoreRank::Legendary;
         }
         
         return {};

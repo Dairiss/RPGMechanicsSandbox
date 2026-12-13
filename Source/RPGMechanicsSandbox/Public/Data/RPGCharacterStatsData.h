@@ -7,7 +7,7 @@
 #include "Data/RPGProficiencyTypes.h"
 #include "Data/RPGCharacterStatsTypes.h"
 
-struct  FRPGCharacterStatsData
+struct FRPGCharacterStatsData
 {
     int32 CharacterLevel = 1;
     FRPGAttributeModifiers AttributeModifiers;

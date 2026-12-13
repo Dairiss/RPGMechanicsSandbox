@@ -9,12 +9,6 @@ namespace PF2e
 	{
 	public:
 		static TOptional<int32> TryCalculateBonus( int32 CharacterLevel, EProficiencyRank Rank );
-		
-	private:
-		static constexpr int32 MinCharacterLevel = 1;
-		static constexpr int32 MaxCharacterLevel = 20;
-		
-		static bool IsValidLevel( int32 CharacterLevel );
 	};	
 }
 

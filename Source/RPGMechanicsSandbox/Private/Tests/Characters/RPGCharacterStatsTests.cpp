@@ -9,7 +9,7 @@
 #include "Components/RPGCharacterStatsComponent.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST( 
-    FRPGAttributeModifiersTest, "RPGMechanicsSandBox.Character.Stats.Attributes",
+    FRPGAttributeModifiersTest, "RPGMechanicsSandbox.Character.Stats.Attributes",
     EAutomationTestFlags::EditorContext |
     EAutomationTestFlags::ProductFilter )
 
@@ -123,6 +123,10 @@ bool FRPGCharacterStatsApplyDataTest::RunTest( const FString& Parameters )
         if( const auto Dexterity = Stats->TryGetAttributeModifier( EAttribute::Dexterity ); 
             TestTrue( TEXT( "Dexterity exists" ), Dexterity.IsSet() ) )
             TestEqual( TEXT( "Dexterity value" ), Dexterity.GetValue(), 4 );
+        
+        if( const auto Strength = Stats->TryGetAttributeModifier( EAttribute::Strength );
+             TestTrue( TEXT( "Strength exists" ), Strength.IsSet() ) )
+            TestEqual( TEXT( "Strength value" ), Strength.GetValue(), 1 );        
 
         if( const auto Rank = Stats->TryGetProficiencyRank( ThieveryTag ); 
             TestTrue( TEXT( "Thievery exists" ), Rank.IsSet() ) )
@@ -135,7 +139,7 @@ bool FRPGCharacterStatsApplyDataTest::RunTest( const FString& Parameters )
 
     VerifyOriginalState();
 
-    // 1. Invalid level.
+    // Test 1. Не правильный лвл
     {
         auto InvalidData = Data;
 
@@ -151,7 +155,7 @@ bool FRPGCharacterStatsApplyDataTest::RunTest( const FString& Parameters )
         VerifyOriginalState();
     }
 
-    // 2. Invalid tag.
+    // 2. Не правильный тег
     {
         auto InvalidData = Data;
 
@@ -162,7 +166,7 @@ bool FRPGCharacterStatsApplyDataTest::RunTest( const FString& Parameters )
         VerifyOriginalState();
     }
 
-    // 3. Invalid rank.
+    // 3. Не правильный ранк
     {
         auto InvalidData = Data;
 
@@ -173,7 +177,7 @@ bool FRPGCharacterStatsApplyDataTest::RunTest( const FString& Parameters )
         VerifyOriginalState();
     }
 
-    // 4. Replace existing data.
+    // 4. Замена данных
     {
         FRPGCharacterStatsData NewData;
 

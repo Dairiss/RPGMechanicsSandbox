@@ -9,7 +9,7 @@
 
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST( 
-    FRPGRulesBridgeProficiencyConversionTest, "RPGMechanicsSandBox.RulesBridge.ProficiencyConversion",
+    FRPGRulesBridgeProficiencyConversionTest, "RPGMechanicsSandbox.RulesBridge.ProficiencyConversion",
     EAutomationTestFlags::EditorContext |
     EAutomationTestFlags::ProductFilter )
 

@@ -3,7 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Characters//RpgCharacterBase.h"
+#include "Characters/RPGCharacterBase.h"
 #include "RPGMechanicsSandboxCharacter.generated.h"
 
 class UCameraComponent;

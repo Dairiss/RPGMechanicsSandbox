@@ -19,6 +19,8 @@ namespace PF2e
         DegreeResolutionFailed
     };
     
+    RPGRULES_API const TCHAR* LexToString( ECheckResolveError Error );
+    
     
     struct RPGRULES_API FCheckRequest
     {
