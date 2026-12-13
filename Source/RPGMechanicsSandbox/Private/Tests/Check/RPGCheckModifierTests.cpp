@@ -1,0 +1,156 @@
+﻿#if WITH_DEV_AUTOMATION_TESTS
+
+#include "Misc/AutomationTest.h"
+
+#include "Checks/RPGCheckModifierTypes.h"
+#include "GameplayTags/RPGGameplayTags.h"
+
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+    FRPGCheckModifierRuleValidationTest, "RPGMechanicsSandbox.CheckModifiers.RuleValidation",
+    EAutomationTestFlags::EditorContext |
+    EAutomationTestFlags::ProductFilter )
+
+
+bool FRPGCheckModifierRuleValidationTest::RunTest( const FString& Parameters )
+{
+    using EError = ERPGCheckModifierRuleError;
+    using EType = ERPGModifierType;
+
+    FRPGCheckModifierRule ValidRule;
+
+    ValidRule.RuleId = FName( TEXT( "TestModifier" ) );
+    ValidRule.Type = EType::Status;
+    ValidRule.Value = -1;
+    ValidRule.ApplicabilityQuery = FGameplayTagQuery::MakeQuery_MatchTag( RPGTags::Check );
+
+    TestFalse( TEXT( "Valid rule" ), RPGChecks::ValidateModifierRule( ValidRule ).IsSet() );
+
+    const auto VerifyError = [this]( const FString& Name, const FRPGCheckModifierRule& Rule, EError ExpectedError )
+    {
+        if( const auto Error = RPGChecks::ValidateModifierRule( Rule ); 
+            TestTrue( Name + TEXT( " - Has error" ), Error.IsSet() ) )
+            TestEqual( Name + TEXT( " - Error value" ), Error.GetValue(), ExpectedError );        
+    };
+
+    // Test 1 Пропущен RuleId
+    {
+        auto Rule = ValidRule;
+        Rule.RuleId = NAME_None;
+
+        VerifyError( TEXT( "Missing RuleId" ), Rule, EError::MissingRuleId );
+    }
+
+    // Test 2 Неправильный тип модификатора
+    {
+        auto Rule = ValidRule;
+        Rule.Type = static_cast<EType>( 255 );
+
+        VerifyError( TEXT( "Invalid modifier type" ), Rule, EError::InvalidModifierType );
+    }
+
+    // Test 3 Положительный Untyped
+    {
+        auto Rule = ValidRule;
+        Rule.Type = EType::Untyped;
+        Rule.Value = 1;
+
+        VerifyError( TEXT( "Positive Untyped modifier" ), Rule, EError::PositiveUntypedModifier );
+    }
+
+    // Test 4 Пустая очередь
+    {
+        auto Rule = ValidRule;
+        Rule.ApplicabilityQuery = FGameplayTagQuery{};
+
+        VerifyError( TEXT( "Empty applicability query" ), Rule, EError::EmptyApplicabilityQuery );
+    }
+
+    // Test 5 Отрицательный Untyped
+    {
+        auto Rule = ValidRule;
+        Rule.Type = EType::Untyped;
+        Rule.Value = -2;
+
+        TestFalse( TEXT( "Negative Untyped is valid" ), RPGChecks::ValidateModifierRule( Rule ).IsSet() );
+    }
+
+    // Test 6 Нулевой модификатор
+    {
+        auto Rule = ValidRule;
+        Rule.Value = 0;
+
+        TestFalse( TEXT( "Zero modifier is valid" ), RPGChecks::ValidateModifierRule( Rule ).IsSet() );
+    }
+    return true;
+}// RunTest
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+    FRPGCheckModifierApplicabilityTest, "RPGMechanicsSandbox.CheckModifiers.Applicability",
+    EAutomationTestFlags::EditorContext |
+    EAutomationTestFlags::ProductFilter )
+
+
+bool FRPGCheckModifierApplicabilityTest::RunTest( const FString& Parameters )
+{
+    FGameplayTagContainer ThieveryTags;
+    ThieveryTags.AddTag( RPGTags::Check_Skill_Thievery );
+    ThieveryTags.AddTag( RPGTags::Check_Attribute_Dexterity );
+
+    FGameplayTagContainer AthleticsTags;
+    AthleticsTags.AddTag( RPGTags::Check_Skill_Athletics );
+    AthleticsTags.AddTag( RPGTags::Check_Attribute_Strength );
+
+    struct FTestCase
+    {
+        FString Name;
+        FGameplayTag QueryTag;
+
+        bool bExpectedThievery;
+        bool bExpectedAthletics;
+    };
+
+    const FTestCase TestCases[]
+    {
+        { TEXT( "All checks" ), RPGTags::Check, true, true },
+        { TEXT( "Skill checks" ), RPGTags::Check_Skill,true, true },
+        { TEXT( "Dexterity checks" ), RPGTags::Check_Attribute_Dexterity, true, 
+            false },
+        { TEXT( "Strength checks" ), RPGTags::Check_Attribute_Strength, false, 
+            true },
+        { TEXT( "Thievery checks" ), RPGTags::Check_Skill_Thievery, true, 
+            false },
+        { TEXT( "Athletics checks" ), RPGTags::Check_Skill_Athletics, false, 
+            true }
+    };
+
+    for( const auto& TestCase : TestCases )
+    {
+        const auto Query = FGameplayTagQuery::MakeQuery_MatchTag( TestCase.QueryTag );
+
+        TestFalse( TestCase.Name + TEXT( " - Query is empty" ), Query.IsEmpty() );
+        TestEqual( TestCase.Name + TEXT( " - Thievery" ), Query.Matches( ThieveryTags ),
+            TestCase.bExpectedThievery );
+        TestEqual( TestCase.Name + TEXT( " - Athletics" ), Query.Matches( AthleticsTags ),
+            TestCase.bExpectedAthletics );
+    }
+
+    // Thievery + Dexterity.
+    FGameplayTagContainer RequiredTags;
+    RequiredTags.AddTag( RPGTags::Check_Skill_Thievery );
+    RequiredTags.AddTag( RPGTags::Check_Attribute_Dexterity );
+
+    const auto CompoundQuery = FGameplayTagQuery::MakeQuery_MatchAllTags( RequiredTags );
+
+    TestTrue( TEXT( "Compound query - Thievery" ), CompoundQuery.Matches( ThieveryTags ) );
+    TestFalse( TEXT( "Compound query - Athletics" ), CompoundQuery.Matches( AthleticsTags ) );
+
+    FGameplayTagContainer PartialMatch;
+    PartialMatch.AddTag( RPGTags::Check_Skill_Thievery );
+
+    TestFalse( TEXT( "Compound query - Missing attribute" ), CompoundQuery.Matches( PartialMatch ) );
+
+    return true;
+}// RunTest
+
+#endif

@@ -3,8 +3,10 @@
 #include "Misc/AutomationTest.h"
 #include "Misc/Optional.h"
 
-#include "RulesBridge/RPGRulesConversion.h"
 #include "Data/RPGProficiencyTypes.h"
+#include "Checks/RPGCheckModifierTypes.h"
+#include "RulesBridge/RPGRulesConversion.h"
+
 #include "Rulesets/PF2e/Proficiency/ProficiencyTypes.h"
 
 
@@ -50,5 +52,49 @@ bool FRPGRulesBridgeProficiencyConversionTest::RunTest( const FString& Parameter
     
     return true;
 }// FRPGRulesBridgeProficiencyConversionTest::RunTest
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+    FRPGModifierConversionTest, "RPGMechanicsSandbox.RulesBridge.ModifierConversion",
+    EAutomationTestFlags::EditorContext |
+    EAutomationTestFlags::ProductFilter )
+
+
+bool FRPGModifierConversionTest::RunTest( const FString& Parameters )
+{
+    using EGameType = ERPGModifierType;
+    using ECoreType = PF2e::EModifierType;
+
+    struct FTestCase
+    {
+        EGameType Type;
+        ECoreType Expected;
+    };
+
+    const FTestCase TestCases[]
+    {
+        { EGameType::Circumstance, ECoreType::Circumstance },
+        { EGameType::Item, ECoreType::Item },
+        { EGameType::Status, ECoreType::Status },
+        { EGameType::Untyped, ECoreType::Untyped }
+    };
+
+    for( const auto& TestCase : TestCases )
+    {
+        const auto Result = RPGRulesConversion::TryToCore( TestCase.Type );
+
+        const FString Name = FString::Printf( TEXT( "Modifier type %d" ), static_cast<int32>( TestCase.Type ) );
+
+        if( TestTrue( Name + TEXT( " - Has value" ), Result.IsSet() ) )
+            TestEqual( Name + TEXT( " - Converted value" ), Result.GetValue(), TestCase.Expected );
+    }
+
+    TestFalse( TEXT( "Invalid modifier type 4" ), 
+        RPGRulesConversion::TryToCore( static_cast<EGameType>( 4 ) ).IsSet() );
+
+    TestFalse( TEXT( "Invalid modifier type 255" ),
+        RPGRulesConversion::TryToCore( static_cast<EGameType>( 255 ) ).IsSet() );
+
+    return true;
+}// RunTest
 
 #endif

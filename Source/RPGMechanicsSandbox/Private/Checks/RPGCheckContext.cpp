@@ -41,7 +41,7 @@ namespace RPGChecks
         if( !IsValid( SkillDefinition ) )
             return MakeError( EError::MissingSkillDefinition );
         
-        if( !RPGTags::IsProficiencyTag( SkillDefinition->ProficiencyTag ) || 
+        if( !RPGTags::IsSkillProficiencyTag( SkillDefinition->ProficiencyTag ) || 
             !RPGTags::IsSkillCheckTag( SkillDefinition->CheckTag ) )
             return MakeError( EError::InvalidSkillDefinition );
         
