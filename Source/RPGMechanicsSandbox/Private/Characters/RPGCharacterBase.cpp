@@ -30,6 +30,9 @@ void ARPGCharacterBase::BeginPlay()
     AbilitySystemComponent->InitAbilityActorInfo( this, this );
     
     Super::BeginPlay();
+    
+    TestSkillCheck();
+    
 }// BeginPlay
 
 void ARPGCharacterBase::NotifyControllerChanged()
@@ -40,4 +43,3 @@ void ARPGCharacterBase::NotifyControllerChanged()
         AbilitySystemComponent->GetAvatarActor() == this )
         AbilitySystemComponent->RefreshAbilityActorInfo();
 }// NotifyControllerChanged
-

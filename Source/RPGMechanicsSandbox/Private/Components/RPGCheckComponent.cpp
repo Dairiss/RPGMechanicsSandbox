@@ -1,11 +1,19 @@
 ﻿#include "Components/RPGCheckComponent.h"
 
-#include "Components/RPGCharacterStatsComponent.h"
+#include "Subsystems/RPGRandomSubsystem.h"
 #include "Data/Skills/RPGSkillDefinition.h"
 #include "RulesBridge/RPGRulesConversion.h"
+#include "Components/RPGCharacterStatsComponent.h"
+
+#include "Rulesets/PF2e/Checks/CheckResolver.h"
+
+#include "Engine/World.h"
+#include "Engine/GameInstance.h"
 #include "GameFramework/Actor.h"
 #include "UObject/UObjectGlobals.h"
 #include "Templates/UnrealTemplate.h"
+
+
 
 URPGCheckComponent::URPGCheckComponent()
 {
@@ -60,4 +68,49 @@ FRPGPrepareCheckResult URPGCheckComponent::PrepareSkillCheck( const URPGSkillDef
     
     return MakeValue( MoveTemp( Request ) );
 }//PrepareSkillCheck
+
+
+FRPGSkillCheckResult URPGCheckComponent::ResolvePreparedCheck( const PF2e::FCheckRequest& Request ) const
+{
+    using EError = ERPGCheckRuntimeError;
+    
+    const UWorld* World = GetWorld();
+    
+    if( !World )
+        return MakeError( FRPGSkillCheckError(TInPlaceType<EError>{}, EError::MissingWorld ) );
+    
+    const UGameInstance* GameInstance = World->GetGameInstance();
+    
+    if( !GameInstance )
+        return MakeError( FRPGSkillCheckError( TInPlaceType<EError>{}, EError::MissingGameInstance ) );
+    
+    const auto* RandomSubsystem = GameInstance->GetSubsystem<URPGRandomSubsystem>();
+    
+    if( !RandomSubsystem )
+        return MakeError( FRPGSkillCheckError( TInPlaceType<EError>{}, EError::MissingRandomSubsystem ) );
+    
+    IRPGRandomSource* RandomSource = RandomSubsystem->GetRandomSource();
+    
+    if( !RandomSource )
+        return MakeError( FRPGSkillCheckError( TInPlaceType<EError>{}, EError::MissingRandomSource ) );
+    
+    auto Result = PF2e::FCheckResolver::Resolve( Request, *RandomSource );
+    
+    if( Result.HasError() )
+        return MakeError( FRPGSkillCheckError( TInPlaceType<PF2e::ECheckResolveError>{}, Result.GetError() ) );
+    
+    
+    return MakeValue( Result.StealValue() );
+}// ResolvePreparedCheck
+
+FRPGSkillCheckResult URPGCheckComponent::ResolveSkillCheck( const URPGSkillDefinition* SkillDefinition,
+    int32 DifficultyClass ) const
+{
+    const auto PreparedCheck = PrepareSkillCheck( SkillDefinition, DifficultyClass );
+    
+    if( PreparedCheck.HasError() )
+        return MakeError( FRPGSkillCheckError( TInPlaceType<ERPGCheckPreparationError>{}, PreparedCheck.GetError()) );
+    
+    return ResolvePreparedCheck( PreparedCheck.GetValue() );
+}// ResolveSkillCheck
 

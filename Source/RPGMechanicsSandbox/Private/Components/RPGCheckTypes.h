@@ -1,0 +1,30 @@
+﻿#pragma once
+
+#include "CoreTypes.h"
+#include "Misc/TVariant.h"
+#include "Templates/ValueOrError.h"
+
+#include "Rulesets/PF2e/Checks/CheckResolverTypes.h"
+
+
+enum class ERPGCheckPreparationError : uint8
+{
+    MissingSkillDefinition,
+    InvalidSkillDefinition,
+    MissingCharacterStats,
+    InvalidAttribute,
+    MissingOrInvalidProficiency,
+    InvalidProficiencyMapping
+};
+
+enum class ERPGCheckRuntimeError : uint8
+{
+    MissingWorld,
+    MissingGameInstance,
+    MissingRandomSubsystem,
+    MissingRandomSource
+};
+
+using FRPGPrepareCheckResult = TValueOrError<PF2e::FCheckRequest, ERPGCheckPreparationError>;
+using FRPGSkillCheckError = TVariant<ERPGCheckPreparationError,ERPGCheckRuntimeError, PF2e::ECheckResolveError>;
+using FRPGSkillCheckResult = TValueOrError<PF2e::FCheckResult, FRPGSkillCheckError>;

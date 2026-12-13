@@ -1,25 +1,11 @@
 ﻿#pragma once
 
 #include "Components/ActorComponent.h"
-#include "Templates/ValueOrError.h"
-
-#include "Rulesets/PF2e/Checks/CheckResolverTypes.h"
+#include "Components/RPGCheckTypes.h"
 
 #include "RPGCheckComponent.generated.h"
 
 class URPGSkillDefinition;
-
-enum class ERPGCheckPreparationError : uint8
-{
-    MissingSkillDefinition,
-    InvalidSkillDefinition,
-    MissingCharacterStats,
-    InvalidAttribute,
-    MissingOrInvalidProficiency,
-    InvalidProficiencyMapping
-};
-
-using FRPGPrepareCheckResult = TValueOrError<PF2e::FCheckRequest, ERPGCheckPreparationError>;
 
 UCLASS( ClassGroup=(RPG) )
 class RPGMECHANICSSANDBOX_API URPGCheckComponent : public UActorComponent
@@ -30,5 +16,9 @@ public:
     URPGCheckComponent();
     
     FRPGPrepareCheckResult PrepareSkillCheck( const URPGSkillDefinition* SkillDefinition, int32 DifficultyClass ) const;
+    
+    FRPGSkillCheckResult ResolvePreparedCheck( const PF2e::FCheckRequest& Request ) const;
+    
+    FRPGSkillCheckResult ResolveSkillCheck( const URPGSkillDefinition* SkillDefinition, int32 DifficultyClass ) const;
 
 };
