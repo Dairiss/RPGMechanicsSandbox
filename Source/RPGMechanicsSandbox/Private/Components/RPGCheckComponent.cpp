@@ -94,14 +94,19 @@ FRPGSkillCheckResult URPGCheckComponent::ResolvePreparedCheck( const PF2e::FChec
     if( !RandomSource )
         return MakeError( FRPGSkillCheckError( TInPlaceType<EError>{}, EError::MissingRandomSource ) );
     
-    auto Result = PF2e::FCheckResolver::Resolve( Request, *RandomSource );
+    return ResolvePreparedCheck( Request, *RandomSource );  
+}// ResolvePreparedCheck
+
+FRPGSkillCheckResult URPGCheckComponent::ResolvePreparedCheck( const PF2e::FCheckRequest& Request,
+    IRPGRandomSource& RandomSource ) const
+{
+    auto Result = PF2e::FCheckResolver::Resolve( Request, RandomSource );
     
     if( Result.HasError() )
-        return MakeError( FRPGSkillCheckError( TInPlaceType<PF2e::ECheckResolveError>{}, Result.GetError() ) );
-    
+        return MakeError( FRPGSkillCheckError( TInPlaceType<PF2e::ECheckResolveError>{}, Result.GetError() ) );    
     
     return MakeValue( Result.StealValue() );
-}// ResolvePreparedCheck
+}// ResolverPreparedCheck
 
 FRPGSkillCheckResult URPGCheckComponent::ResolveSkillCheck( const URPGSkillDefinition* SkillDefinition,
     int32 DifficultyClass ) const
@@ -113,4 +118,6 @@ FRPGSkillCheckResult URPGCheckComponent::ResolveSkillCheck( const URPGSkillDefin
     
     return ResolvePreparedCheck( PreparedCheck.GetValue() );
 }// ResolveSkillCheck
+
+
 
