@@ -11,7 +11,6 @@
 class UAbilitySystemComponent;
 struct FRPGCheckContext;
 
-
 struct FRPGGASModifierCollectionError
 {
     FString EffectName;

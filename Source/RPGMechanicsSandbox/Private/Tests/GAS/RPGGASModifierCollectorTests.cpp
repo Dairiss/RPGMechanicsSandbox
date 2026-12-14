@@ -71,8 +71,6 @@ bool FRPGGASModifierCollectorTest::RunTest( const FString& Parameters )
         auto* Effect = NewObject<UGameplayEffect>( GetTransientPackage() );
 
         Effect->DurationPolicy = EGameplayEffectDurationType::Infinite;
-        Effect->StackingType = EGameplayEffectStackingType::None;
-
         auto& Component = Effect->AddComponent<URPGCheckModifiersGEComponent>();
 
         FRPGCheckModifierRule Rule;

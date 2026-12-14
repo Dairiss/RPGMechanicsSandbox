@@ -2,7 +2,6 @@
 
 #include "Checks/RPGCheckContext.h"
 #include "Subsystems/RPGRandomSubsystem.h"
-#include "Data/Skills/RPGSkillDefinition.h"
 #include "RulesBridge/RPGRulesConversion.h"
 #include "Components/RPGCharacterStatsComponent.h"
 
@@ -14,6 +13,46 @@
 #include "UObject/UObjectGlobals.h"
 #include "Templates/UnrealTemplate.h"
 
+#include "AbilitySystemGlobals.h"
+#include "AbilitySystemComponent.h"
+#include "AbilitySystemInterface.h"
+
+#include "Logging/RPGLogCategories.h"
+#include "GAS/RPGGASModifierCollector.h"
+
+
+namespace 
+{
+    using FOwnerModifierCollectionResult = TValueOrError<TArray<PF2e::FModifier>, ERPGCheckPreparationError>;
+    
+    FOwnerModifierCollectionResult CollectOwnerModifiers( const AActor& Owner, const FRPGCheckContext& Context )
+    {
+        using EError = ERPGCheckPreparationError;
+        
+        if( !Owner.GetClass()->ImplementsInterface( UAbilitySystemInterface::StaticClass() ) )
+            return MakeValue( TArray<PF2e::FModifier>{} );
+        
+        const auto* ASC = UAbilitySystemGlobals::
+                                        GetAbilitySystemComponentFromActor( &Owner, false );
+        
+        if( !IsValid( ASC ) )
+            return MakeError( EError::MissingAbilitySystemComponent );
+        
+        auto Collected = RPGChecks::CollectGASModifiers( *ASC, Context );
+        if( Collected.HasError() )
+        {
+            const auto& Error = Collected.GetError();
+            
+            UE_LOG( LogRPGChecks, Warning, TEXT( "Modifier collection failed. "
+                       "Effect: %s. Rule index: %d. Error: %s" ),
+                 *Error.EffectName, Error.Failure.RuleIndex, RPGChecks::LexToString( Error.Failure.Error ) );
+            
+            return MakeError( EError::ModifierCollectionFailed );
+        }
+        
+        return MakeValue( Collected.StealValue() );
+    }// CollectOwnerModifiers
+}
 
 
 URPGCheckComponent::URPGCheckComponent()
@@ -26,37 +65,36 @@ FRPGPrepareCheckResult URPGCheckComponent::PrepareSkillCheck( const URPGSkillDef
 {
     using EError = ERPGCheckPreparationError;
     
-    const auto ContextResult = RPGChecks::BuildSkillCheckContext( SkillDefinition );
-    
+    const auto ContextResult = RPGChecks::BuildSkillCheckContext( SkillDefinition );    
     if( ContextResult.HasError() )
         return MakeError( ContextResult.GetError() );
     
     const auto& Context = ContextResult.GetValue();
     
-    const AActor* Owner = GetOwner();
-    
+    const AActor* Owner = GetOwner();    
     if( !IsValid( Owner ) )
         return MakeError( EError::MissingCharacterStats );
     
-    const auto* Stats = Owner->FindComponentByClass<URPGCharacterStatsComponent>();
-    
+    const auto* Stats = Owner->FindComponentByClass<URPGCharacterStatsComponent>();    
     if( !IsValid( Stats ) )
         return MakeError( EError::MissingCharacterStats );
     
-    const auto AttributeModifier = Stats->TryGetAttributeModifier( Context.Attribute );
-    
+    const auto AttributeModifier = Stats->TryGetAttributeModifier( Context.Attribute );    
     if( !AttributeModifier.IsSet() )
         return MakeError( EError::InvalidAttribute );
     
-    const auto ProficiencyRank = Stats->TryGetProficiencyRank( Context.ProficiencyTag );
-    
+    const auto ProficiencyRank = Stats->TryGetProficiencyRank( Context.ProficiencyTag );    
     if( !ProficiencyRank.IsSet() )
         return MakeError( EError::MissingOrInvalidProficiency );
     
-    const auto CoreRank = RPGRulesConversion::TryToCore( ProficiencyRank.GetValue() );
-    
+    const auto CoreRank = RPGRulesConversion::TryToCore( ProficiencyRank.GetValue() );    
     if( !CoreRank.IsSet() )
         return MakeError( EError::InvalidProficiencyMapping );
+    
+    auto ModifiersResult = CollectOwnerModifiers( *Owner, Context );
+    if( ModifiersResult.HasError() )
+        return MakeError( ModifiersResult.GetError() );
+    
     
     PF2e::FCheckRequest Request
     {
@@ -64,7 +102,7 @@ FRPGPrepareCheckResult URPGCheckComponent::PrepareSkillCheck( const URPGSkillDef
         .AttributeModifier = AttributeModifier.GetValue(),
         .ProficiencyRank = CoreRank.GetValue(),
         .DifficultyClass = DifficultyClass,
-        .Modifiers = {}
+        .Modifiers = ModifiersResult.StealValue()
     };
     
     return MakeValue( MoveTemp( Request ) );

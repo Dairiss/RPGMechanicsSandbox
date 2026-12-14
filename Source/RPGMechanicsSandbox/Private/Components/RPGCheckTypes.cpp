@@ -17,6 +17,10 @@ const TCHAR* LexToString( ERPGCheckPreparationError Error )
             return TEXT( "MissingOrInvalidProficiency" );
         case InvalidProficiencyMapping:
             return TEXT( "InvalidProficiencyMapping" );
+        case MissingAbilitySystemComponent:
+            return TEXT( "MissingAbilitySystemComponent" );
+        case ModifierCollectionFailed:
+            return TEXT( "ModifierCollectionFailed" );
     }
 
     return TEXT( "UnknownCheckPreparationError" );

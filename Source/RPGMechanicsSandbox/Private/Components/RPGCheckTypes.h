@@ -15,7 +15,9 @@ enum class ERPGCheckPreparationError : uint8
     MissingCharacterStats,
     InvalidAttribute,
     MissingOrInvalidProficiency,
-    InvalidProficiencyMapping
+    InvalidProficiencyMapping,
+    MissingAbilitySystemComponent,
+    ModifierCollectionFailed
 };
 
 enum class ERPGCheckRuntimeError : uint8
