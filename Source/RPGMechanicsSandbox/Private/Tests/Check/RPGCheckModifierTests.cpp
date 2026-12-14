@@ -2,6 +2,7 @@
 
 #include "Misc/AutomationTest.h"
 
+#include "Checks/RPGCheckModifierValidation.h"
 #include "Checks/RPGCheckModifierTypes.h"
 #include "GameplayTags/RPGGameplayTags.h"
 
@@ -14,7 +15,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 
 bool FRPGCheckModifierRuleValidationTest::RunTest( const FString& Parameters )
 {
-    using EError = ERPGCheckModifierRuleError;
+    using EError = ERPGCheckModifierValidationError;
     using EType = ERPGModifierType;
 
     FRPGCheckModifierRule ValidRule;
@@ -83,7 +84,7 @@ bool FRPGCheckModifierRuleValidationTest::RunTest( const FString& Parameters )
         TestFalse( TEXT( "Zero modifier is valid" ), RPGChecks::ValidateModifierRule( Rule ).IsSet() );
     }
     return true;
-}// RunTest
+}// FRPGCheckModifierRuleValidationTest::RunTest
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
     FRPGCheckModifierApplicabilityTest, "RPGMechanicsSandbox.CheckModifiers.Applicability",
@@ -151,6 +152,88 @@ bool FRPGCheckModifierApplicabilityTest::RunTest( const FString& Parameters )
     TestFalse( TEXT( "Compound query - Missing attribute" ), CompoundQuery.Matches( PartialMatch ) );
 
     return true;
-}// RunTest
+}// FRPGCheckModifierApplicabilityTest::RunTest
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+    FRPGCheckModifierRulesValidationTest, "RPGMechanicsSandbox.CheckModifiers.RulesValidation",
+    EAutomationTestFlags::EditorContext |
+    EAutomationTestFlags::ProductFilter )
+
+
+bool FRPGCheckModifierRulesValidationTest::RunTest(
+    const FString& Parameters )
+{
+    using EError = ERPGCheckModifierValidationError;
+    using EType = ERPGModifierType;
+
+    const auto CreateRule = []( const FName RuleId, const EType Type, const int32 Value, const FGameplayTag QueryTag )
+    {
+        FRPGCheckModifierRule Rule;
+
+        Rule.RuleId = RuleId;
+        Rule.Type = Type;
+        Rule.Value = Value;
+
+        Rule.ApplicabilityQuery = FGameplayTagQuery::MakeQuery_MatchTag( QueryTag );
+
+        return Rule;
+    };
+
+    const auto VerifyError = [this]( const FString& Name, const TArray<FRPGCheckModifierRule>& Rules, 
+        EError ExpectedError, int32 ExpectedIndex )
+    {
+        const auto Result = RPGChecks::ValidateModifierRules( Rules );
+
+        if( !TestTrue( Name + TEXT( " - Has error" ), Result.IsSet() ) )        
+            return;        
+
+        const auto& Failure = Result.GetValue();
+
+        TestEqual( Name + TEXT( " - Error" ), Failure.Error,ExpectedError );
+        TestEqual( Name + TEXT( " - Rule index" ), Failure.RuleIndex, ExpectedIndex );
+    };
+
+    const TArray<FRPGCheckModifierRule> ValidRules
+    {
+        CreateRule( FName( TEXT( "FrightenedPenalty" ) ), EType::Status, -1, RPGTags::Check ),
+        CreateRule( FName( TEXT( "ClumsyPenalty" ) ), EType::Status, -2,
+            RPGTags::Check_Attribute_Dexterity )
+    };
+
+    // Test 1 Валидные правила
+    TestFalse( TEXT( "Valid rules" ),RPGChecks::ValidateModifierRules( ValidRules ).IsSet() );
+
+    // Test 2 Пустые правила
+    VerifyError( TEXT( "Empty rules" ), {}, EError::EmptyRules, INDEX_NONE );
+
+    // Test 3 Дублирующийся RuleId
+    {
+        auto Rules = ValidRules;
+        Rules.Add( ValidRules[0] );
+
+        VerifyError( TEXT( "Duplicate RuleId" ), Rules, EError::DuplicateRuleId, 2 );
+    }
+
+    // Test 4 Невалидное правило
+    {
+        auto Rules = ValidRules;
+        Rules[1].ApplicabilityQuery = FGameplayTagQuery{};
+
+        VerifyError( TEXT( "Invalid second rule" ), Rules, EError::EmptyApplicabilityQuery, 1 );
+    }
+
+    // Test 5 Одинаковые значения с разными ID валидны
+    {
+        auto Rules = ValidRules;
+
+        Rules[1] = Rules[0];
+        Rules[1].RuleId = FName( TEXT( "AnotherPenalty" ) );
+
+        TestFalse( TEXT( "Same modifiers with different IDs" ), 
+            RPGChecks::ValidateModifierRules( Rules ).IsSet() );
+    }
+    
+    return true;
+}// FRPGCheckModifierRulesValidationTest::RunTest
 
 #endif

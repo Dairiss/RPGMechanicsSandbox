@@ -1,10 +1,10 @@
 ﻿#if WITH_DEV_AUTOMATION_TESTS
 
+#include "Checks/RPGCheckModifierTypes.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/Optional.h"
 
 #include "Data/RPGProficiencyTypes.h"
-#include "Checks/RPGCheckModifierTypes.h"
 #include "RulesBridge/RPGRulesConversion.h"
 
 #include "Rulesets/PF2e/Proficiency/ProficiencyTypes.h"

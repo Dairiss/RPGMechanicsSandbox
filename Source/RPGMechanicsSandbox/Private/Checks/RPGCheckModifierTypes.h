@@ -1,10 +1,9 @@
 ﻿#pragma once
 
 #include "CoreTypes.h"
-#include "Misc/Optional.h"
+#include "GameplayTagContainer.h"
 #include "UObject/NameTypes.h"
 #include "UObject/ObjectMacros.h"
-#include "GameplayTagContainer.h"
 
 #include "RPGCheckModifierTypes.generated.h"
 
@@ -34,16 +33,3 @@ struct FRPGCheckModifierRule
     UPROPERTY( EditDefaultsOnly, Category = "Applicability" )
     FGameplayTagQuery ApplicabilityQuery;    
 };
-
-enum class ERPGCheckModifierRuleError : uint8
-{
-    MissingRuleId,
-    InvalidModifierType,
-    PositiveUntypedModifier,
-    EmptyApplicabilityQuery
-};
-
-namespace RPGChecks
-{
-    TOptional<ERPGCheckModifierRuleError> ValidateModifierRule( const FRPGCheckModifierRule& Rule );    
-}
