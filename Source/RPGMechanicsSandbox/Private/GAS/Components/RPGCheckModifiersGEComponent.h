@@ -20,8 +20,7 @@ public:
 private:
     
     // Для тестирования
-    friend class FRPGGASModifierCollectorTest;
-    friend class FRPGCheckComponentGASIntegrationTest;
+    friend class FRPGTestGameplayEffectFactory;
     
     UPROPERTY( EditDefaultsOnly, Category = "RPG|Check Modifiers", meta = (TitleProperty = "RuleId") )
     TArray<FRPGCheckModifierRule> Rules;

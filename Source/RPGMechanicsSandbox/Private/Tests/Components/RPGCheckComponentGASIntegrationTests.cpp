@@ -19,6 +19,7 @@
 #include "Data/Skills/RPGSkillDefinition.h"
 
 #include "Tests/Helpers/FixedCheckRandomSource.h"
+#include "Tests/Helpers/RPGTestGameplayEffectFactory.h"
 
 #include "GameplayTags/RPGGameplayTags.h"
 #include "GAS/Components/RPGCheckModifiersGEComponent.h"
@@ -95,25 +96,13 @@ bool FRPGCheckComponentGASIntegrationTest::RunTest(
     const auto* Athletics = CreateSkill( RPGTags::Proficiency_Skill_Athletics,
         RPGTags::Check_Skill_Athletics, ERPGAttribute::Strength );
     
-    const auto ApplyEffect = [ASC]( const FName RuleId, const EType Type, const int32 Value,
+    const auto ApplyEffect = [ASC]( const FName RuleId, const EType Type, const int32 Value, 
         const FGameplayTagQuery& Query )
     {
-        auto* Effect = NewObject<UGameplayEffect>( GetTransientPackage() );
+        using FFactory = FRPGTestGameplayEffectFactory;
+        auto* Effect = FFactory::CreateEffect( { FFactory::CreateRule( RuleId, Type, Value, Query ) } );
 
-        Effect->DurationPolicy = EGameplayEffectDurationType::Infinite;
-        auto& Component = Effect->AddComponent<URPGCheckModifiersGEComponent>();
-
-        FRPGCheckModifierRule Rule
-        {
-            .RuleId = RuleId,
-            .Type = Type,
-            .Value = Value,
-            .ApplicabilityQuery = Query
-        };
-
-        Component.Rules.Add( MoveTemp( Rule ) );
-
-        return ASC->ApplyGameplayEffectToSelf( Effect, 1.0f, ASC->MakeEffectContext() );
+        return FFactory::ApplyEffect( *ASC, Effect );
     };
     
     const auto VerifyPreparedCheck = [this, Check, NaturalRoll]( const FString& Name, const PF2e::FCheckRequest& Request,
