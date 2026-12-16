@@ -1,6 +1,6 @@
 ﻿#pragma once
 
-#include "Characters/RPgCharacterBase.h"
+#include "Characters/RPGCharacterBase.h"
 #include "RPGTestCharacter.generated.h"
 
 UCLASS( NotBlueprintable, NotPlaceable )

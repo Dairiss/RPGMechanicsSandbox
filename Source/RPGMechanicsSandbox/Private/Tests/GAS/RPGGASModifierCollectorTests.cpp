@@ -178,8 +178,7 @@ namespace
 
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
-    FRPGGASModifierCollectorTest,
-    "RPGMechanicsSandbox.GAS.ModifierCollector",
+    FRPGGASModifierCollectorTest, "RPGMechanicsSandbox.GAS.ModifierCollector.Basic",
     EAutomationTestFlags::EditorContext |
     EAutomationTestFlags::ProductFilter )
 
