@@ -1,138 +1,189 @@
-// Copyright Epic Games, Inc. All Rights Reserved.
-
 #include "RPGMechanicsSandboxPlayerController.h"
-#include "GameFramework/Pawn.h"
-#include "Blueprint/AIBlueprintHelperLibrary.h"
+
+#include "RPGMechanicsSandbox.h"
+#include "Interactions/RPGLock.h"
+
+#include "Engine/World.h"
+#include "Engine/HitResult.h"
+#include "Engine/LocalPlayer.h"
+#include "Engine/EngineTypes.h"
+
 #include "NiagaraSystem.h"
 #include "NiagaraFunctionLibrary.h"
-#include "RPGMechanicsSandboxCharacter.h"
-#include "Engine/World.h"
+
+#include "GameFramework/Pawn.h"
+#include "Blueprint/AIBlueprintHelperLibrary.h"
+
 #include "EnhancedInputComponent.h"
-#include "Navigation/PathFollowingComponent.h"
-#include "InputActionValue.h"
 #include "EnhancedInputSubsystems.h"
-#include "Engine/LocalPlayer.h"
-#include "RPGMechanicsSandbox.h"
+#include "Navigation/PathFollowingComponent.h"
+
 
 ARPGMechanicsSandboxPlayerController::ARPGMechanicsSandboxPlayerController()
 {
-	bIsTouch = false;
-	bMoveToMouseCursor = false;
+	PathFollowingComponent = CreateDefaultSubobject<UPathFollowingComponent>( TEXT( "Path Following Component" ) );
 
-	// create the path following comp
-	PathFollowingComponent = CreateDefaultSubobject<UPathFollowingComponent>(TEXT("Path Following Component"));
-
-	// configure the controller
 	bShowMouseCursor = true;
 	DefaultMouseCursor = EMouseCursor::Default;
-	CachedDestination = FVector::ZeroVector;
-	FollowTime = 0.f;
-}
+}// ARPGMechanicsSandboxPlayerController
 
 void ARPGMechanicsSandboxPlayerController::SetupInputComponent()
 {
-	// set up gameplay key bindings
 	Super::SetupInputComponent();
 
-	// Only set up input on local player controllers
-	if (IsLocalPlayerController())
+	if( !IsLocalPlayerController() )
+		return;
+	
+	UEnhancedInputLocalPlayerSubsystem* Subsystem = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>( GetLocalPlayer() );
+	
+	if( !Subsystem )
 	{
-		// Add Input Mapping Context
-		if (UEnhancedInputLocalPlayerSubsystem* Subsystem = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer()))
-		{
-			Subsystem->AddMappingContext(DefaultMappingContext, 0);
-		}
-
-		// Set up action bindings
-		if (UEnhancedInputComponent* EnhancedInputComponent = Cast<UEnhancedInputComponent>(InputComponent))
-		{
-			// Setup mouse input events
-			EnhancedInputComponent->BindAction(SetDestinationClickAction, ETriggerEvent::Started, this, &ARPGMechanicsSandboxPlayerController::OnInputStarted);
-			EnhancedInputComponent->BindAction(SetDestinationClickAction, ETriggerEvent::Triggered, this, &ARPGMechanicsSandboxPlayerController::OnSetDestinationTriggered);
-			EnhancedInputComponent->BindAction(SetDestinationClickAction, ETriggerEvent::Completed, this, &ARPGMechanicsSandboxPlayerController::OnSetDestinationReleased);
-			EnhancedInputComponent->BindAction(SetDestinationClickAction, ETriggerEvent::Canceled, this, &ARPGMechanicsSandboxPlayerController::OnSetDestinationReleased);
-
-			// Setup touch input events
-			EnhancedInputComponent->BindAction(SetDestinationTouchAction, ETriggerEvent::Started, this, &ARPGMechanicsSandboxPlayerController::OnInputStarted);
-			EnhancedInputComponent->BindAction(SetDestinationTouchAction, ETriggerEvent::Triggered, this, &ARPGMechanicsSandboxPlayerController::OnTouchTriggered);
-			EnhancedInputComponent->BindAction(SetDestinationTouchAction, ETriggerEvent::Completed, this, &ARPGMechanicsSandboxPlayerController::OnTouchReleased);
-			EnhancedInputComponent->BindAction(SetDestinationTouchAction, ETriggerEvent::Canceled, this, &ARPGMechanicsSandboxPlayerController::OnTouchReleased);
-		}
-		else
-		{
-			UE_LOG(LogRPGMechanicsSandbox, Error, TEXT("'%s' Failed to find an Enhanced Input Component! This template is built to use the Enhanced Input system. If you intend to use the legacy system, then you will need to update this C++ file."), *GetNameSafe(this));
-		}
+		UE_LOG( LogRPGMechanicsSandbox, Error, TEXT( "%s: Enhanced Input subsystem is unavailable" ), 
+			*GetNameSafe( this ) );
+		return;		
 	}
-}
+	
+	if( !DefaultMappingContext )
+	{
+		UE_LOG( LogRPGMechanicsSandbox, Error, TEXT( "%s: DefaultMappingContext is not configured" ), 
+			*GetNameSafe( this ) );
+		return;	
+	}
+	
+	UEnhancedInputComponent* EnhancedInputComponent = Cast<UEnhancedInputComponent>( InputComponent );
+	if( !EnhancedInputComponent )
+	{
+		UE_LOG( LogRPGMechanicsSandbox, Error, TEXT( "%s: Enhanced Input component is unavailable" ), 
+			*GetNameSafe( this ) );
+		return;	
+	}
+	
+	Subsystem->AddMappingContext(DefaultMappingContext, 0);
+	
+	if( SetDestinationClickAction )
+	{
+		EnhancedInputComponent->BindAction(SetDestinationClickAction, ETriggerEvent::Started, this, 
+			&ARPGMechanicsSandboxPlayerController::OnMouseInputStarted );
+		EnhancedInputComponent->BindAction(SetDestinationClickAction, ETriggerEvent::Triggered, this, 
+			&ARPGMechanicsSandboxPlayerController::OnSetDestinationTriggered );
+		EnhancedInputComponent->BindAction(SetDestinationClickAction, ETriggerEvent::Completed, this, 
+			&ARPGMechanicsSandboxPlayerController::OnSetDestinationReleased );
+		EnhancedInputComponent->BindAction(SetDestinationClickAction, ETriggerEvent::Canceled, this, 
+			&ARPGMechanicsSandboxPlayerController::OnPointerInputCanceled );
+	}
+	else		
+		UE_LOG(LogRPGMechanicsSandbox, Error, TEXT("%s: SetDestinationClickAction is not configured"), *GetNameSafe(this));
+	
+}// SetupInputComponent
 
-void ARPGMechanicsSandboxPlayerController::OnInputStarted()
+void ARPGMechanicsSandboxPlayerController::OnMouseInputStarted()
 {
+	ResetPointerInput();
 	StopMovement();
-
-	// Update the move destination to wherever the cursor is pointing at
-	UpdateCachedDestination();
-}
+	
+	FHitResult Hit;
+	if( !TryGetPointerHit( Hit ) )
+		return;
+	
+	if( ARPGLock* Lock = Cast<ARPGLock>( Hit.GetActor() ) )
+	{
+		PointerInputMode = EPointerInputMode::Interaction;
+		HandleLockInteraction( *Lock );
+		return;
+	}
+	
+	PointerInputMode = EPointerInputMode::Movement;
+	CachedDestination = Hit.Location;
+	bHasValidDestination = true;	
+}// OnMouseInputStarted
 
 void ARPGMechanicsSandboxPlayerController::OnSetDestinationTriggered()
 {
-	// We flag that the input is being pressed
+	if( PointerInputMode != EPointerInputMode::Movement )
+		return;
+	
 	FollowTime += GetWorld()->GetDeltaSeconds();
 	
-	// Update the move destination to wherever the cursor is pointing at
-	UpdateCachedDestination();
+	if( !TryUpdateMovementDestination() )
+		return;
 	
-	// Move towards mouse pointer or touch
 	APawn* ControlledPawn = GetPawn();
-	if (ControlledPawn != nullptr)
-	{
-		FVector WorldDirection = (CachedDestination - ControlledPawn->GetActorLocation()).GetSafeNormal();
-		ControlledPawn->AddMovementInput(WorldDirection, 1.0, false);
-	}
-}
+	
+	if( !IsValid( ControlledPawn ) )
+		return;
+	
+	const FVector WorldDirection = ( CachedDestination - ControlledPawn->GetActorLocation() ).GetSafeNormal();
+	
+	ControlledPawn->AddMovementInput( WorldDirection, 1.0f, false );
+}// OnSetDestinationTriggered
 
 void ARPGMechanicsSandboxPlayerController::OnSetDestinationReleased()
 {
-	// If it was a short press
-	if (FollowTime <= ShortPressThreshold)
+	if( PointerInputMode == EPointerInputMode::Movement &&
+		FollowTime <= ShortPressThreshold && bHasValidDestination && IsValid( GetPawn() ) )
 	{
-		// We move there and spawn some particles
-		UAIBlueprintHelperLibrary::SimpleMoveToLocation(this, CachedDestination);
-		UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, FXCursor, CachedDestination, FRotator::ZeroRotator, FVector(1.f, 1.f, 1.f), true, true, ENCPoolMethod::None, true);
+		UAIBlueprintHelperLibrary::SimpleMoveToLocation( this, CachedDestination );
+		
+		if( FXCursor )
+		{
+			UNiagaraFunctionLibrary::SpawnSystemAtLocation( this, FXCursor, 
+				CachedDestination, FRotator::ZeroRotator, FVector::OneVector, true,
+				true, ENCPoolMethod::None, true );
+		}
 	}
+	
+	ResetPointerInput();
+}// OnSetDestinationReleased
 
-	FollowTime = 0.f;
-}
-
-// Triggered every frame when the input is held down
-void ARPGMechanicsSandboxPlayerController::OnTouchTriggered()
+void ARPGMechanicsSandboxPlayerController::OnPointerInputCanceled()
 {
-	bIsTouch = true;
-	OnSetDestinationTriggered();
-}
+	ResetPointerInput();
+}// OnPointerInputCanceled
 
-void ARPGMechanicsSandboxPlayerController::OnTouchReleased()
+void ARPGMechanicsSandboxPlayerController::ResetPointerInput()
 {
-	bIsTouch = false;
-	OnSetDestinationReleased();
-}
+	PointerInputMode = EPointerInputMode::None;
+	bHasValidDestination = false;
+	
+	FollowTime = 0.0f;
+	CachedDestination = FVector::ZeroVector;
+}// ResetPointerInput
 
-void ARPGMechanicsSandboxPlayerController::UpdateCachedDestination()
+bool ARPGMechanicsSandboxPlayerController::TryGetPointerHit( FHitResult& OutHit ) const
 {
-	// We look for the location in the world where the player has pressed the input
+	return GetHitResultUnderCursorByChannel( UEngineTypes::ConvertToTraceType( ECC_Visibility ), 
+		true, OutHit );
+}// TryGetPointerHit
+
+bool ARPGMechanicsSandboxPlayerController::TryUpdateMovementDestination()
+{
 	FHitResult Hit;
-	bool bHitSuccessful = false;
-	if (bIsTouch)
+	
+	if( !TryGetPointerHit( Hit ) )
 	{
-		bHitSuccessful = GetHitResultUnderFinger(ETouchIndex::Touch1, ECollisionChannel::ECC_Visibility, true, Hit);
+		bHasValidDestination = false;
+		return false;
 	}
-	else
-	{
-		bHitSuccessful = GetHitResultUnderCursor(ECollisionChannel::ECC_Visibility, true, Hit);
-	}
+	
+	CachedDestination = Hit.Location;
+	bHasValidDestination = true;
+	
+	return true;
+}// TryUpdateMovementDestination
 
-	// If we hit a surface, cache the location
-	if (bHitSuccessful)
+void ARPGMechanicsSandboxPlayerController::HandleLockInteraction( ARPGLock& Lock )
+{
+	const APawn* ControlledPawn = GetPawn();
+	
+	if( !IsValid( ControlledPawn ) )
 	{
-		CachedDestination = Hit.Location;
+		UE_LOG( LogRPGMechanicsSandbox, Error, TEXT( "%s: Cannot interact with %s. No valid controlled pawn" ), 
+			*GetNameSafe( this ), *GetNameSafe( &Lock ) );
+		return;	
 	}
-}
+	
+	UE_LOG( LogRPGMechanicsSandbox, Log, 
+		TEXT("Lock interaction: Performer=%s, Target=%s, DC=%d, CanBePicked=%s, InteractionLocation=%s"),
+		*GetNameSafe( ControlledPawn ), *GetNameSafe(&Lock), Lock.GetDifficultyClass(), 
+		Lock.CanBePicked() ? TEXT("true") : TEXT("false"), *Lock.GetInteractionLocation().ToString());
+}// HandleLockInteraction
