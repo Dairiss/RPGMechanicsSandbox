@@ -14,7 +14,8 @@ enum class ERPGPickLockAccessResult : uint8
     InvalidWorld,
     InvalidLockState,
     InvalidInteractionPoint,
-    InvalidLocation,
+    InvalidPerformerLocation,
+    InvalidInteractionLocation,
     
     AlreadyUnlocked,
     NotPickable,

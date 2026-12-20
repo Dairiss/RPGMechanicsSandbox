@@ -13,9 +13,6 @@
 
 #include "CollisionQueryParams.h"
 #include "UObject/UObjectGlobals.h"
-#include "Components/SceneComponent.h"
-
-#include "DrawDebugHelpers.h"
 
 ERPGPickLockAccessResult FRPGPickLockAction::CheckAccess( const ARPGCharacterBase* Performer, const ARPGLock* Target )
 {
@@ -43,9 +40,13 @@ ERPGPickLockAccessResult FRPGPickLockAction::CheckAccess( const ARPGCharacterBas
     if( !Target->TryGetInteractionLocation( EndPoint ) )
         return ERPGPickLockAccessResult::InvalidInteractionPoint;
     
+    if( EndPoint.ContainsNaN() )
+        return ERPGPickLockAccessResult::InvalidInteractionLocation;
+    
     const FVector StartPoint = Performer->GetActorLocation();
-    if( StartPoint.ContainsNaN() || EndPoint.ContainsNaN() )
-        return ERPGPickLockAccessResult::InvalidLocation;
+    if( StartPoint.ContainsNaN() )
+        return ERPGPickLockAccessResult::InvalidPerformerLocation;
+    
     
     const double DistanceSquared = FVector::DistSquared( StartPoint, EndPoint );
     if( DistanceSquared > FMath::Square( MaxInteractionDistance ) )
@@ -60,21 +61,7 @@ ERPGPickLockAccessResult FRPGPickLockAction::CheckAccess( const ARPGCharacterBas
     
     const bool bBlocked = World->LineTraceSingleByChannel( Hit, StartPoint, EndPoint, ECC_Visibility, 
         QueryParams );
-    
-    // Для тестирования
-    /*
-#if ENABLE_DRAW_DEBUG
-    
-    DrawDebugLine( World, StartPoint, EndPoint, bBlocked ? FColor:: Red : FColor::Green, false, 
-        4.0f, 0, 2.0f );
-    DrawDebugSphere( World, StartPoint, 6.0f, 12, FColor::Blue, false, 4.0f );
-    DrawDebugSphere( World, EndPoint, 6.0f, 12, FColor::Yellow, false, 4.0f );
-    
-    if( bBlocked )
-        DrawDebugSphere( World, Hit.ImpactPoint, 10.0f, 12, FColor::Red, false, 4.0f );
-    
-#endif
-    */
+
     if( bBlocked )
         return ERPGPickLockAccessResult::Obstructed;
     
@@ -97,8 +84,10 @@ const TCHAR* FRPGPickLockAction::GetAccessResultName( ERPGPickLockAccessResult R
             return TEXT( "InvalidLockState" );
         case ERPGPickLockAccessResult::InvalidInteractionPoint:
             return TEXT( "InvalidInteractionPoint" );
-        case ERPGPickLockAccessResult::InvalidLocation:
-            return TEXT( "InvalidLocation" );
+        case ERPGPickLockAccessResult::InvalidPerformerLocation:
+            return TEXT( "InvalidPerformerLocation" );
+        case ERPGPickLockAccessResult::InvalidInteractionLocation:
+            return TEXT( "InvalidInteractionLocation" );
         case ERPGPickLockAccessResult::AlreadyUnlocked:
             return TEXT( "AlreadyUnlocked" );
         case ERPGPickLockAccessResult::NotPickable:

@@ -18,6 +18,60 @@
 #include "Interactions/RPGPickLockAction.h"
 
 
+namespace
+{
+    struct FRPGPickLockAccessFixture
+    {
+        FTestWorldWrapper TestWorld;
+
+        UWorld* World = nullptr;
+        ARPGTestCharacter* Performer = nullptr;
+        ARPGLock* Lock = nullptr;
+
+        bool Initialize( FAutomationTestBase& Test, const int32 RequiredSuccesses = 2 )
+        {
+            if( !Test.TestTrue( TEXT( "Create test world" ),
+                TestWorld.CreateTestWorld( EWorldType::Game ) ) )
+            {
+                TestWorld.ForwardErrorMessages( &Test );
+                return false;
+            }
+
+            World = TestWorld.GetTestWorld();
+
+            if( !Test.TestNotNull( TEXT( "World" ), World ) )
+                return false;
+
+            if( !Test.TestNotNull( TEXT( "Physics scene" ), World->GetPhysicsScene() ) )
+                return false;
+
+            Performer = World->SpawnActor<ARPGTestCharacter>(
+                FVector( 0.0, 0.0, 100.0 ), FRotator::ZeroRotator );
+            Lock = World->SpawnActor<ARPGLock>(
+                FVector( 100.0, 0.0, 100.0 ), FRotator::ZeroRotator );
+            if( !Test.TestNotNull( TEXT( "Performer" ), Performer ) ||
+                !Test.TestNotNull( TEXT( "Lock" ), Lock ) )
+                return false;
+
+            Lock->RequiredSuccesses = RequiredSuccesses;
+
+            if( !Test.TestTrue( TEXT( "Begin play" ), TestWorld.BeginPlayInTestWorld() ) )
+            {
+                TestWorld.ForwardErrorMessages( &Test );
+                return false;
+            }
+
+            if( !Test.TestNotNull( TEXT( "Lock state" ), Lock->GetLockState() ) )
+                return false;
+            if( !Test.TestNotNull( TEXT( "Interaction point" ), Lock->InteractionPoint.Get() ) )
+                return false;
+
+            return true;
+        }// Initialize
+    };
+}
+
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
     FRPGPickLockAccessDistanceTest, "RPGMechanicsSandbox.Interactions.PickLock.Access.Distance",
     EAutomationTestFlags::EditorContext |
@@ -27,34 +81,14 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 bool FRPGPickLockAccessDistanceTest::RunTest(
     const FString& Parameters )
 {
-    FTestWorldWrapper TestWorld;
+    FRPGPickLockAccessFixture Fixture;
 
-    if( !TestTrue( TEXT( "Create test world" ), TestWorld.CreateTestWorld( EWorldType::Game ) ) )
-    {
-        TestWorld.ForwardErrorMessages( this );
-        return false;
-    }
-
-    UWorld* World = TestWorld.GetTestWorld();
-    if( !TestNotNull( TEXT( "World" ), World ) )
-        return false;
-    if( !TestNotNull( TEXT( "Physics scene" ), World->GetPhysicsScene() ) )
+    if( !Fixture.Initialize( *this ) )
         return false;
 
-    auto* Performer = World->SpawnActor<ARPGTestCharacter>( 
-        FVector( 0.0, 0.0, 100.0 ), FRotator::ZeroRotator );
-
-    auto* Lock = World->SpawnActor<ARPGLock>( FVector( 100.0, 0.0, 100.0 ), 
-        FRotator::ZeroRotator );
-    if( !TestNotNull( TEXT( "Performer" ), Performer ) || !TestNotNull( TEXT( "Lock" ), Lock ) )
-        return false;
-
-    if( !TestTrue( TEXT( "Begin play" ), TestWorld.BeginPlayInTestWorld() ) )
-    {
-        TestWorld.ForwardErrorMessages( this );
-        return false;
-    }
-
+    ARPGTestCharacter* Performer = Fixture.Performer;
+    ARPGLock* Lock = Fixture.Lock;
+    
     using EResult = ERPGPickLockAccessResult;
     const FVector Origin = Performer->GetActorLocation();
     const auto CheckDistance = [this, Performer, Lock, Origin]( const FString& Name, const FVector& Offset,
@@ -79,45 +113,29 @@ bool FRPGPickLockAccessDistanceTest::RunTest(
         EResult::Allowed );
     CheckDistance( TEXT( "Diagonal outside range" ),FVector( 90.0, 121.0, 0.0 ),
         EResult::TooFar );
+    CheckDistance( TEXT( "Vertical diagonal exact boundary" ), FVector( 90.0, 0.0, 120.0 ),
+       EResult::Allowed );
+    CheckDistance( TEXT( "Vertical diagonal outside range" ), FVector( 90.0, 0.0, 121.0 ),
+        EResult::TooFar );
 
     return true;
 }// FRPGPickLockAccessDistanceTest::RunTest
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
-    FRPGPickLockAccessObstructionTest, "RPGMechanicsSandbox.Interactions.PickLock.Obstruction",
+    FRPGPickLockAccessObstructionTest, "RPGMechanicsSandbox.Interactions.PickLock.Access.Obstruction",
     EAutomationTestFlags::EditorContext |
     EAutomationTestFlags::ProductFilter )
 
 bool FRPGPickLockAccessObstructionTest::RunTest( const FString& Parameters )
 {
-    FTestWorldWrapper TestWorld;
-
-    if( !TestTrue( TEXT( "Create test world" ), TestWorld.CreateTestWorld( EWorldType::Game ) ) )
-    {
-        TestWorld.ForwardErrorMessages( this );
-        return false;
-    }
-
-    UWorld* World = TestWorld.GetTestWorld();
-    if( !TestNotNull( TEXT( "World" ), World ) )
-        return false;
-    if( !TestNotNull( TEXT( "Physics scene" ), World->GetPhysicsScene() ) )
+    FRPGPickLockAccessFixture Fixture;
+    if( !Fixture.Initialize( *this ) )
         return false;
 
-    auto* Performer = World->SpawnActor<ARPGTestCharacter>( 
-        FVector( 0.0, 0.0, 100.0 ), FRotator::ZeroRotator );
+    UWorld* World = Fixture.World;
+    ARPGTestCharacter* Performer = Fixture.Performer;
+    ARPGLock* Lock = Fixture.Lock;
 
-    auto* Lock = World->SpawnActor<ARPGLock>( FVector( 100.0, 0.0, 100.0 ), 
-        FRotator::ZeroRotator );
-    if( !TestNotNull( TEXT( "Performer" ), Performer ) || !TestNotNull( TEXT( "Lock" ), Lock ) )
-        return false;
-
-    if( !TestTrue( TEXT( "Begin play" ), TestWorld.BeginPlayInTestWorld() ) )
-    {
-        TestWorld.ForwardErrorMessages( this );
-        return false;
-    }
-    
     const FVector StartPoint = Performer->GetActorLocation();
     const FVector EndPoint = StartPoint + FVector( 140.0, 0.0, 0.0 );
     Lock->InteractionPoint->SetWorldLocation( EndPoint );
@@ -164,5 +182,249 @@ bool FRPGPickLockAccessObstructionTest::RunTest( const FString& Parameters )
     
     return true;
 }// FRPGPickLockAccessObstructionTest::RunTest
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+    FRPGPickLockAccessInvalidParticipantsTest,
+    "RPGMechanicsSandbox.Interactions.PickLock.Access.InvalidParticipants",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter )
+
+
+bool FRPGPickLockAccessInvalidParticipantsTest::RunTest( const FString& Parameters )
+{
+    FRPGPickLockAccessFixture Fixture;
+    if( !Fixture.Initialize( *this ) )
+        return false;
+
+    ARPGTestCharacter* Performer = Fixture.Performer;
+    ARPGLock* Lock = Fixture.Lock;
+
+    using EResult = ERPGPickLockAccessResult;
+
+    TestTrue( TEXT( "Valid participants" ),
+        FRPGPickLockAction::CheckAccess( Performer, Lock ) == EResult::Allowed );
+    TestTrue( TEXT( "Missing performer" ),
+        FRPGPickLockAction::CheckAccess( nullptr, Lock ) == EResult::InvalidPerformer );
+    TestTrue( TEXT( "Missing target" ),
+        FRPGPickLockAction::CheckAccess( Performer, nullptr ) == EResult::InvalidTarget );
+    TestTrue( TEXT( "Both participants missing - performer checked first" ),
+        FRPGPickLockAction::CheckAccess( nullptr, nullptr ) == EResult::InvalidPerformer );
+
+    // Проверка объектов из разных игровых миров.
+    FTestWorldWrapper OtherTestWorld;
+    if( !TestTrue( TEXT( "Create second test world" ), OtherTestWorld.CreateTestWorld( EWorldType::Game ) ) )
+    {
+        OtherTestWorld.ForwardErrorMessages( this );
+        return false;
+    }
+
+    UWorld* OtherWorld = OtherTestWorld.GetTestWorld();
+    if( !TestNotNull( TEXT( "Second world" ), OtherWorld ) )
+        return false;
+
+    if( !TestTrue( TEXT( "Worlds are different" ), Fixture.World != OtherWorld ) )
+        return false;
+
+    ARPGLock* OtherLock = OtherWorld->SpawnActor<ARPGLock>(
+        FVector( 100.0, 0.0, 100.0 ), FRotator::ZeroRotator );
+    if( !TestNotNull( TEXT( "Lock in second world" ), OtherLock ) )
+        return false;
+
+    if( !TestTrue( TEXT( "Begin play in second world" ),
+        OtherTestWorld.BeginPlayInTestWorld() ) )
+    {
+        OtherTestWorld.ForwardErrorMessages( this );
+        return false;
+    }
+
+    if( !TestNotNull( TEXT( "Second lock state" ), OtherLock->GetLockState() ) )
+        return false;
+
+    TestTrue( TEXT( "Participants from different worlds" ),
+        FRPGPickLockAction::CheckAccess( Performer, OtherLock ) == EResult::InvalidWorld );
+
+    return true;
+}// FRPGPickLockAccessInvalidParticipantsTest::RunTest
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+    FRPGPickLockAccessLockStateTest,
+    "RPGMechanicsSandbox.Interactions.PickLock.Access.LockState",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter )
+
+
+bool FRPGPickLockAccessLockStateTest::RunTest( const FString& Parameters )
+{
+    FRPGPickLockAccessFixture Fixture;
+    if( !Fixture.Initialize( *this ) )
+        return false;
+
+    ARPGTestCharacter* Performer = Fixture.Performer;
+    ARPGLock* Lock = Fixture.Lock;
+
+    using EResult = ERPGPickLockAccessResult;
+
+    const FVector Origin = Performer->GetActorLocation();
+    const FVector NearLocation = Origin + FVector( 100.0, 0.0, 0.0 );
+    const FVector FarLocation = Origin + FVector( 300.0, 0.0, 0.0 );
+
+    const auto CheckAccess = [this, Performer]( const FString& Name,
+        const ARPGLock* Target, const EResult Expected )
+    {
+        const EResult Actual = FRPGPickLockAction::CheckAccess( Performer, Target );
+
+        TestTrue( Name + FString::Printf( TEXT( " - Expected=%s, Actual=%s" ),
+            FRPGPickLockAction::GetAccessResultName( Expected ),
+            FRPGPickLockAction::GetAccessResultName( Actual ) ), Actual == Expected );
+    };
+
+    // Test 1 Исходное состояние
+    CheckAccess( TEXT( "Closed pickable lock" ), Lock, EResult::Allowed );
+
+    // Test 2 Запрет взлома
+    Lock->bCanBePicked = false;
+    CheckAccess( TEXT( "Picking disabled" ), Lock, EResult::NotPickable );
+
+    // Test 3 Конфигурация замка проверяется раньше расстояния
+    Lock->InteractionPoint->SetWorldLocation( FarLocation );
+    CheckAccess( TEXT( "NotPickable takes priority over TooFar" ), Lock, EResult::NotPickable );
+
+    Lock->bCanBePicked = true;
+    Lock->InteractionPoint->SetWorldLocation( NearLocation );
+    CheckAccess( TEXT( "Picking enabled again" ), Lock, EResult::Allowed );
+
+    // Test 4 Частичный прогресс не запрещает новую попытку
+    if( !TestTrue( TEXT( "Apply first success" ), Lock->TryAddSuccesses( 1 ) ) )
+        return false;
+
+    CheckAccess( TEXT( "Partially picked lock" ), Lock, EResult::Allowed );
+
+    // Test 5 Открытие накоплением успехов
+    if( !TestTrue( TEXT( "Apply second success" ), Lock->TryAddSuccesses( 1 ) ) )
+        return false;
+
+    CheckAccess( TEXT( "Unlocked by successes" ), Lock, EResult::AlreadyUnlocked );
+
+    // Test 6 Открытие имеет приоритет над другими игровыми отказами
+    Lock->bCanBePicked = false;
+    Lock->InteractionPoint->SetWorldLocation( FarLocation );
+    CheckAccess( TEXT( "AlreadyUnlocked takes priority over NotPickable and TooFar" ), Lock, 
+        EResult::AlreadyUnlocked );
+
+    // Test 7 Открытие напрямую
+    ARPGLock* SecondLock = Fixture.World->SpawnActor<ARPGLock>( NearLocation, FRotator::ZeroRotator );
+
+    if( !TestNotNull( TEXT( "Second lock" ), SecondLock ) )
+        return false;
+
+    if( !TestTrue( TEXT( "Direct unlock" ), SecondLock->Unlock() ) )
+        return false;
+
+    CheckAccess( TEXT( "Directly unlocked lock" ), SecondLock, EResult::AlreadyUnlocked );
+
+    // Test 8 Искусственно моделируем отсутствие runtime-состояния
+    SecondLock->LockState.Reset();
+    CheckAccess( TEXT( "Missing lock state" ), SecondLock, EResult::InvalidLockState );
+
+    // Test 9 Проверяем отсутствие зарегистрированной точки взаимодействия
+    ARPGLock* ThirdLock = Fixture.World->SpawnActor<ARPGLock>( NearLocation, FRotator::ZeroRotator );
+    if( !TestNotNull( TEXT( "Third lock" ), ThirdLock ) )
+        return false;
+
+    if( !TestNotNull( TEXT( "Third lock interaction point" ),
+        ThirdLock->InteractionPoint.Get() ) )
+        return false;
+
+    CheckAccess( TEXT( "Valid interaction point" ), ThirdLock, EResult::Allowed );
+
+    ThirdLock->InteractionPoint->UnregisterComponent();
+    CheckAccess( TEXT( "Unregistered interaction point" ), ThirdLock, EResult::InvalidInteractionPoint );
+
+    return true;
+}// FRPGPickLockAccessLockStateTest::RunTest
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+    FRPGPickLockAccessNoSideEffectsTest,
+    "RPGMechanicsSandbox.Interactions.PickLock.Access.NoSideEffects",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter )
+
+
+bool FRPGPickLockAccessNoSideEffectsTest::RunTest( const FString& Parameters )
+{
+    FRPGPickLockAccessFixture Fixture;
+    if( !Fixture.Initialize( *this ) )
+        return false;
+
+    ARPGTestCharacter* Performer = Fixture.Performer;
+    ARPGLock* Lock = Fixture.Lock;
+
+    using EResult = ERPGPickLockAccessResult;
+
+    if( !TestTrue( TEXT( "Apply initial success" ), Lock->TryAddSuccesses( 1 ) ) )
+        return false;
+
+    const FRPGLockState* InitialState = Lock->GetLockState();
+
+    if( !TestNotNull( TEXT( "Initial state" ), InitialState ) )
+        return false;
+
+    const int32 InitialRequired = InitialState->GetRequiredSuccesses();
+    const int32 InitialCurrent = InitialState->GetCurrentSuccesses();
+    const bool bInitiallyUnlocked = InitialState->IsUnlocked();
+
+    TestEqual( TEXT( "Initial required successes" ), InitialRequired, 2 );
+    TestEqual( TEXT( "Initial current successes" ), InitialCurrent, 1 );
+    TestFalse( TEXT( "Initially locked" ), bInitiallyUnlocked );
+
+    const auto VerifyState = [this, Lock, InitialRequired, InitialCurrent,
+        bInitiallyUnlocked]( const FString& Name )
+    {
+        const FRPGLockState* State = Lock->GetLockState();
+        if( !TestNotNull( Name + TEXT( " - State exists" ), State ) )
+            return;
+
+        TestEqual( Name + TEXT( " - Required successes unchanged" ),
+            State->GetRequiredSuccesses(), InitialRequired );
+        TestEqual( Name + TEXT( " - Current successes unchanged" ),
+            State->GetCurrentSuccesses(), InitialCurrent );
+        TestEqual( Name + TEXT( " - Unlocked state unchanged" ),
+            State->IsUnlocked(), bInitiallyUnlocked );
+    };
+
+    // Test 1 Повторная успешная проверка доступности
+    for( int32 Index = 0; Index < 5; ++Index )
+    {
+        const FString Name = FString::Printf( TEXT( "Allowed attempt %d" ), Index + 1 );
+        TestTrue( Name, FRPGPickLockAction::CheckAccess( Performer, Lock ) == EResult::Allowed );
+        VerifyState( Name );
+    }
+
+    // Test 2 Отказ по дистанции
+    const FVector Origin = Performer->GetActorLocation();
+    Lock->InteractionPoint->SetWorldLocation( Origin + FVector( 300.0, 0.0, 0.0 ) );
+
+    TestTrue( TEXT( "Too far" ),
+        FRPGPickLockAction::CheckAccess( Performer, Lock ) == EResult::TooFar );
+    VerifyState( TEXT( "After TooFar" ) );
+
+    // Test 3 Отказ из-за запрета взлома
+    Lock->InteractionPoint->SetWorldLocation( Origin + FVector( 100.0, 0.0, 0.0 ) );
+    Lock->bCanBePicked = false;
+
+    TestTrue( TEXT( "Picking disabled" ),
+        FRPGPickLockAction::CheckAccess( Performer, Lock ) == EResult::NotPickable );
+    VerifyState( TEXT( "After NotPickable" ) );
+
+    // Test 4 Некорректный исполнитель
+    Lock->bCanBePicked = true;
+    TestTrue( TEXT( "Invalid performer" ),
+        FRPGPickLockAction::CheckAccess( nullptr, Lock ) == EResult::InvalidPerformer );
+    VerifyState( TEXT( "After InvalidPerformer" ) );
+
+    // Test 5 После отказов доступность по-прежнему может быть успешной
+    TestTrue( TEXT( "Allowed after previous failures" ),
+        FRPGPickLockAction::CheckAccess( Performer, Lock ) == EResult::Allowed );
+    VerifyState( TEXT( "Final state" ) );
+
+    return true;
+}// FRPGPickLockAccessNoSideEffectsTest::RunTest
 
 #endif

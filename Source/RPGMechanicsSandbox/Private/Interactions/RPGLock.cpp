@@ -75,7 +75,7 @@ bool ARPGLock::Unlock()
 
 bool ARPGLock::TryGetInteractionLocation( FVector& OutLocation ) const
 {
-    if( !IsValid( InteractionPoint.Get() ) || !InteractionPoint->IsRegistered())
+    if( !IsValid( InteractionPoint.Get() ) || !InteractionPoint->IsRegistered() )
         return false;
     
     OutLocation = InteractionPoint->GetComponentLocation();    
