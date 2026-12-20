@@ -2,6 +2,9 @@
 
 #include "RPGMechanicsSandbox.h"
 #include "Interactions/RPGLock.h"
+#include "Interactions/RPGPickLockAction.h"
+
+#include "Characters/RPGCharacterBase.h"
 
 #include "Engine/World.h"
 #include "Engine/HitResult.h"
@@ -174,16 +177,35 @@ bool ARPGMechanicsSandboxPlayerController::TryUpdateMovementDestination()
 void ARPGMechanicsSandboxPlayerController::HandleLockInteraction( ARPGLock& Lock )
 {
 	const APawn* ControlledPawn = GetPawn();
+	const ARPGCharacterBase* Performer = Cast<ARPGCharacterBase>( ControlledPawn );
 	
-	if( !IsValid( ControlledPawn ) )
+	const ERPGPickLockAccessResult Result = FRPGPickLockAction::CheckAccess( Performer, &Lock );
+	const TCHAR* ResultName = FRPGPickLockAction::GetAccessResultName( Result );
+
+	switch( Result )
 	{
-		UE_LOG( LogRPGMechanicsSandbox, Error, TEXT( "%s: Cannot interact with %s. No valid controlled pawn" ), 
-			*GetNameSafe( this ), *GetNameSafe( &Lock ) );
-		return;	
+		case ERPGPickLockAccessResult::Allowed:
+			{
+				UE_LOG( LogRPGMechanicsSandbox, Log, TEXT( "PickLock: Performer=%s, Target=%s, Access=%s, DC=%d" ),
+					*GetNameSafe( Performer ), *GetNameSafe( &Lock ), ResultName, Lock.GetDifficultyClass() );
+				break;
+			}
+		case ERPGPickLockAccessResult::AlreadyUnlocked:
+		case ERPGPickLockAccessResult::NotPickable:
+		case ERPGPickLockAccessResult::TooFar:
+		case ERPGPickLockAccessResult::Obstructed:
+			{
+				UE_LOG( LogRPGMechanicsSandbox, Log, TEXT( "PickLock rejected: Performer=%s, Target=%s, Reason=%s" ),
+					*GetNameSafe( Performer ), *GetNameSafe( &Lock ), ResultName );
+				return;
+			}
+		default:
+			{
+				UE_LOG( LogRPGMechanicsSandbox, Error, TEXT( "PickLock error: Pawn=%s, Target=%s, Reason=%s" ),
+					*GetNameSafe( ControlledPawn ), *GetNameSafe( &Lock ), ResultName );
+				return;
+			}
 	}
 	
-	UE_LOG( LogRPGMechanicsSandbox, Log, 
-		TEXT("Lock interaction: Performer=%s, Target=%s, DC=%d, CanBePicked=%s, InteractionLocation=%s"),
-		*GetNameSafe( ControlledPawn ), *GetNameSafe(&Lock), Lock.GetDifficultyClass(), 
-		Lock.CanBePicked() ? TEXT("true") : TEXT("false"), *Lock.GetInteractionLocation().ToString());
+	
 }// HandleLockInteraction

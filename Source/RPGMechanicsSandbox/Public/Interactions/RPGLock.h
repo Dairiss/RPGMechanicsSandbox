@@ -32,6 +32,8 @@ public:
     
     UFUNCTION(BlueprintCallable, Category = "RPG|Lock" )
     bool Unlock();
+    
+    bool TryGetInteractionLocation( FVector& OutLocation ) const;
 
 protected:
     virtual void BeginPlay() override;

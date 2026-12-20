@@ -73,6 +73,15 @@ bool ARPGLock::Unlock()
     return true;
 }// Unlock
 
+bool ARPGLock::TryGetInteractionLocation( FVector& OutLocation ) const
+{
+    if( !IsValid( InteractionPoint.Get() ) || !InteractionPoint->IsRegistered())
+        return false;
+    
+    OutLocation = InteractionPoint->GetComponentLocation();    
+    return true;
+}// TryGetInteractionLocation
+
 void ARPGLock::NotifyLockStateChanged()
 {
     if( !LockState.IsSet() || IsActorBeingDestroyed() )
