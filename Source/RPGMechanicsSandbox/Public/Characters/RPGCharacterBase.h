@@ -21,6 +21,8 @@ public:
 	
 	URPGCharacterStatsComponent* GetCharacterStatsComponent() const;
 	
+	URPGCheckComponent* GetCheckComponent() const;
+	
 protected:
 	virtual void BeginPlay() override;
 	virtual void NotifyControllerChanged() override;

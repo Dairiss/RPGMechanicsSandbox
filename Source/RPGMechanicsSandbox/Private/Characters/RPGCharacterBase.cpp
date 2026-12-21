@@ -25,6 +25,11 @@ URPGCharacterStatsComponent* ARPGCharacterBase::GetCharacterStatsComponent() con
     return CharacterStatsComponent.Get();
 }// GetCharacterStatsComponent
 
+URPGCheckComponent* ARPGCharacterBase::GetCheckComponent() const
+{
+    return CheckComponent.Get();
+}// GetCheckComponent
+
 void ARPGCharacterBase::BeginPlay()
 {
     AbilitySystemComponent->InitAbilityActorInfo( this, this );

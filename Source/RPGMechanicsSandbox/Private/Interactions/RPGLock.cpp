@@ -48,16 +48,24 @@ bool ARPGLock::CanBePicked() const
 
 bool ARPGLock::TryAddSuccesses( const int32 Successes )
 {
+   return  TryAddSuccessesAndGetState( Successes ).IsSet();
+}// TryAddSuccesses
+
+TOptional<FRPGLockState> ARPGLock::TryAddSuccessesAndGetState( int32 Successes )
+{
     if( !LockState.IsSet() || !bCanBePicked )
-        return false;
+        return {};
     
     if( !LockState->TryAddSuccesses( Successes ) )
-        return false;
+        return {};
+    
+    // Blueprint может изменить состояние замка, поэтому сохраняем текущее состояние
+    const FRPGLockState StateAfterChange = LockState.GetValue();
     
     NotifyLockStateChanged();
     
-    return true;
-}// TryAddSuccesses
+    return StateAfterChange;
+}// TryAddSuccessesAndGetState
 
 bool ARPGLock::Unlock()
 {

@@ -14,7 +14,7 @@ class USceneComponent;
 class UStaticMeshComponent;
 
 UCLASS()
-class RPGMECHANICSSANDBOX_API ARPGLock : public AActor
+class ARPGLock : public AActor
 {
     GENERATED_BODY()
 
@@ -29,6 +29,9 @@ public:
     
     bool TryAddSuccesses( const int32 Successes );
     
+    // Возвращает состояние после изменения прогресса, зафиксированное до вызова Blueprint-события
+    TOptional<FRPGLockState> TryAddSuccessesAndGetState( int32 Successes );
+    
     UFUNCTION(BlueprintCallable, Category = "RPG|Lock" )
     bool Unlock();
     
@@ -40,7 +43,7 @@ protected:
     UFUNCTION( BlueprintImplementableEvent, Category = "RPG|Lock" )
     void OnLockStateChanged( int32 InCurrentSuccesses, int32 InRequiredSuccesses, bool bIsUnlocked );
 
-public:
+private:
     
 #if WITH_DEV_AUTOMATION_TESTS
     friend struct FRPGLockTestAccess;

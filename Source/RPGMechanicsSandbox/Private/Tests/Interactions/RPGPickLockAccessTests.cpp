@@ -483,10 +483,75 @@ bool FRPGPickLockAccessInvalidThresholdTest::RunTest(
     TestTrue( TEXT( "Missing lock state" ),
         FRPGPickLockAction::CheckAccess( Fixture.Performer, Lock ) == ERPGPickLockAccessResult::InvalidLockState );
     TestFalse( TEXT( "Cannot apply progress without state" ), Lock->TryAddSuccesses( 1 ) );
+    TestFalse( TEXT( "Cannot obtain snapshot without state" ), 
+        Lock->TryAddSuccessesAndGetState( 1 ).IsSet() );
     TestFalse( TEXT( "Cannot unlock without state" ),Lock->Unlock() );
     TestNull( TEXT( "Rejected operations do not create state" ), Lock->GetLockState() );
 
     return true;
 }// FRPGPickLockAccessInvalidThresholdTest::RunTest
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+    FRPGLockStateSnapshotTest, "RPGMechanicsSandbox.Interactions.LockActor.StateSnapshot",
+    EAutomationTestFlags::EditorContext |
+    EAutomationTestFlags::ProductFilter )
+
+bool FRPGLockStateSnapshotTest::RunTest( const FString& Parameters )
+{
+    FRPGPickLockAccessFixture Fixture;
+
+    if( !Fixture.Initialize( *this, 2 ) )
+        return false;
+
+    ARPGLock* Lock = Fixture.Lock;
+
+    // Test 1 Некорректный прирост
+    TestFalse( TEXT( "Zero successes rejected" ), Lock->TryAddSuccessesAndGetState( 0 ).IsSet() );
+    TestFalse( TEXT( "Negative successes rejected" ), Lock->TryAddSuccessesAndGetState( -1 ).IsSet() );
+
+    // Test 2 Запрет взлома
+    FRPGLockTestAccess::SetPickable( *Lock, false );
+    TestFalse( TEXT( "Non-pickable lock rejects progress" ), 
+        Lock->TryAddSuccessesAndGetState( 1 ).IsSet() );
+    FRPGLockTestAccess::SetPickable( *Lock, true );
+
+    // Test 3 Первый успешный результат
+    const auto FirstSnapshot = Lock->TryAddSuccessesAndGetState( 1 );
+    if( !TestTrue( TEXT( "First snapshot exists" ), FirstSnapshot.IsSet() ) )
+        return false;
+
+    TestEqual( TEXT( "First snapshot required successes" ),
+        FirstSnapshot->GetRequiredSuccesses(), 2 );
+    TestEqual( TEXT( "First snapshot current successes" ),
+        FirstSnapshot->GetCurrentSuccesses(), 1 );
+    TestFalse( TEXT( "First snapshot locked" ), FirstSnapshot->IsUnlocked() );
+
+    // Test 4 Прирост ограничивается оставшимся прогрессом
+    const auto SecondSnapshot = Lock->TryAddSuccessesAndGetState( 2 );
+    if( !TestTrue( TEXT( "Second snapshot exists" ),SecondSnapshot.IsSet() ) )
+        return false;
+
+    TestEqual( TEXT( "Second snapshot current successes" ), 
+        SecondSnapshot->GetCurrentSuccesses(), 2 );
+    TestTrue( TEXT( "Second snapshot unlocked" ), SecondSnapshot->IsUnlocked() );
+
+    // Test 5 Первый снимок сохранил первоначальные значения
+    TestEqual( TEXT( "First snapshot remains unchanged" ), 
+        FirstSnapshot->GetCurrentSuccesses(), 1 );
+    TestFalse( TEXT( "First snapshot remains locked" ), FirstSnapshot->IsUnlocked() );
+
+    // Test 6 Повторное начисление после открытия
+    TestFalse( TEXT( "Unlocked lock rejects progress" ), Lock->TryAddSuccessesAndGetState( 1 ).IsSet() );
+
+    // Test 7 Актуальное состояние Actor
+    const FRPGLockState* CurrentState = Lock->GetLockState();
+    if( !TestNotNull( TEXT( "Current lock state" ), CurrentState ) )
+        return false;
+
+    TestEqual( TEXT( "Final current successes" ), CurrentState->GetCurrentSuccesses(), 2 );
+    TestTrue( TEXT( "Final lock state unlocked" ), CurrentState->IsUnlocked() );
+
+    return true;
+}// FRPGLockStateSnapshotTest::RunTest
 
 #endif
