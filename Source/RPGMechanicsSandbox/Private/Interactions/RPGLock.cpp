@@ -46,11 +46,6 @@ bool ARPGLock::CanBePicked() const
     return bCanBePicked;
 }// CanBePicked
 
-FVector ARPGLock::GetInteractionLocation() const
-{
-    return InteractionPoint->GetComponentLocation();
-}// GetInteractionLocation
-
 bool ARPGLock::TryAddSuccesses( const int32 Successes )
 {
     if( !LockState.IsSet() || !bCanBePicked )
@@ -62,7 +57,7 @@ bool ARPGLock::TryAddSuccesses( const int32 Successes )
     NotifyLockStateChanged();
     
     return true;
-}// TryAndSuccesses
+}// TryAddSuccesses
 
 bool ARPGLock::Unlock()
 {

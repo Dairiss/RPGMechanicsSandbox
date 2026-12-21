@@ -21,12 +21,11 @@ class RPGMECHANICSSANDBOX_API ARPGLock : public AActor
 public:
     ARPGLock();
     
+    // До успешной инициализации возвращает nullptr
     const FRPGLockState* GetLockState() const;
     
     int32 GetDifficultyClass() const;
     bool CanBePicked() const;
-    
-    FVector GetInteractionLocation() const;
     
     bool TryAddSuccesses( const int32 Successes );
     
@@ -42,6 +41,11 @@ protected:
     void OnLockStateChanged( int32 InCurrentSuccesses, int32 InRequiredSuccesses, bool bIsUnlocked );
 
 public:
+    
+#if WITH_DEV_AUTOMATION_TESTS
+    friend struct FRPGLockTestAccess;
+#endif
+    
     void NotifyLockStateChanged();
     
     UPROPERTY( VisibleAnywhere, Category = "Components" )
