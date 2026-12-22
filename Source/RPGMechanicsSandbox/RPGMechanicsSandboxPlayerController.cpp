@@ -4,9 +4,14 @@
 #include "Interactions/RPGLock.h"
 #include "Interactions/RPGPickLockAction.h"
 
+#include "Components/RPGCheckTypes.h"
 #include "Characters/RPGCharacterBase.h"
+#include "Data/Skills/RPGSkillDefinition.h"
+#include "Rulesets/PF2e/Checks/CheckTypes.h"
 
+#include "Math/Color.h"
 #include "Engine/World.h"
+#include "Engine/Engine.h"
 #include "Engine/HitResult.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/EngineTypes.h"
@@ -20,6 +25,66 @@
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "Navigation/PathFollowingComponent.h"
+
+
+namespace 
+{
+	const TCHAR* PickLockDegreeName( PF2e::EDegreeOfSuccess Degree )
+	{
+		using enum PF2e::EDegreeOfSuccess;
+		switch( Degree )
+		{
+			case CriticalFailure:
+				return TEXT( "CriticalFailure" );
+			case Failure:
+				return TEXT( "Failure" );
+			case Success:
+				return TEXT( "Success" );
+			case CriticalSuccess:
+				return TEXT( "CriticalSuccess" );
+		}
+		return TEXT( "Success" );
+	}
+	
+	void ShowPickLockMessage( const FString& Message, const FColor Color )
+	{
+		if( GEngine )
+			GEngine->AddOnScreenDebugMessage( INDEX_NONE, 4.0f, Color, Message );
+	}
+	
+	void LogPickLockError( const FString& Context, const FRPGPickLockError& Error )
+	{
+		FString Reason;
+		bool bRejected = false;
+		
+		if( const auto* Access = Error.TryGet<ERPGPickLockAccessResult>() )
+		{
+			using EAccess = ERPGPickLockAccessResult;
+			bRejected = *Access == EAccess::AlreadyUnlocked || *Access == EAccess::NotPickable || 
+				*Access == EAccess::TooFar || *Access == EAccess::Obstructed;
+			
+			Reason = FString::Printf( TEXT( "Access: %s" ), FRPGPickLockAction::GetAccessResultName( *Access ) );
+		}
+		else if( const auto* Action = Error.TryGet<ERPGPickLockActionError>() )
+		{
+			bRejected = *Action == ERPGPickLockActionError::InsufficientProficiency;
+			Reason = FString::Printf( TEXT( "Action: %s" ), LexToString( *Action) );
+		}
+		else if( const auto* Skill = Error.TryGet<FRPGSkillCheckError>() )
+			Reason = LexToString( *Skill );
+		else
+			Reason = TEXT( "UnknownPickingError" );
+		
+		if( bRejected )
+		{
+			UE_LOG( LogRPGMechanicsSandbox, Log, TEXT( "PickLock rejected: %s, %s" ), *Context, *Reason );
+		}
+		else
+			UE_LOG( LogRPGMechanicsSandbox, Error, TEXT( "PickLock error: %s, %s" ), *Context, *Reason );
+		
+		ShowPickLockMessage( Reason, bRejected ? FColor::Yellow : FColor::Red );
+	}
+}
 
 
 ARPGMechanicsSandboxPlayerController::ARPGMechanicsSandboxPlayerController()
@@ -179,33 +244,33 @@ void ARPGMechanicsSandboxPlayerController::HandleLockInteraction( ARPGLock& Lock
 	const APawn* ControlledPawn = GetPawn();
 	const ARPGCharacterBase* Performer = Cast<ARPGCharacterBase>( ControlledPawn );
 	
-	const ERPGPickLockAccessResult Result = FRPGPickLockAction::CheckAccess( Performer, &Lock );
-	const TCHAR* ResultName = FRPGPickLockAction::GetAccessResultName( Result );
-
-	switch( Result )
+	// После Execute объект мог измениться или быть уничтожен из Blueprint
+	const FString Context = FString::Printf( TEXT( "Pawn = %s, Target = %s" ),
+		*GetNameSafe( ControlledPawn ), *GetNameSafe( &Lock ) );
+	
+	const auto Result = FRPGPickLockAction::Execute( Performer, &Lock, ThieverySkillDefinition.Get() );
+	if( Result.HasError() )
 	{
-		case ERPGPickLockAccessResult::Allowed:
-			{
-				UE_LOG( LogRPGMechanicsSandbox, Log, TEXT( "PickLock: Performer=%s, Target=%s, Access=%s, DC=%d" ),
-					*GetNameSafe( Performer ), *GetNameSafe( &Lock ), ResultName, Lock.GetDifficultyClass() );
-				break;
-			}
-		case ERPGPickLockAccessResult::AlreadyUnlocked:
-		case ERPGPickLockAccessResult::NotPickable:
-		case ERPGPickLockAccessResult::TooFar:
-		case ERPGPickLockAccessResult::Obstructed:
-			{
-				UE_LOG( LogRPGMechanicsSandbox, Log, TEXT( "PickLock rejected: Performer=%s, Target=%s, Reason=%s" ),
-					*GetNameSafe( Performer ), *GetNameSafe( &Lock ), ResultName );
-				return;
-			}
-		default:
-			{
-				UE_LOG( LogRPGMechanicsSandbox, Error, TEXT( "PickLock error: Pawn=%s, Target=%s, Reason=%s" ),
-					*GetNameSafe( ControlledPawn ), *GetNameSafe( &Lock ), ResultName );
-				return;
-			}
+		LogPickLockError( Context, Result.GetError() );
+		return;		
 	}
 	
+	const auto& Outcome = Result.GetValue();
+	const auto& Roll = Outcome.CheckResult;
+	const auto& State = Outcome.StateAfter;
+	const TCHAR* Final = PickLockDegreeName( Roll.DegreeOfSuccess.FinalDegree );
 	
+	UE_LOG( LogRPGMechanicsSandbox, Log,
+		TEXT( "PickLock: %s, d20=%d DEX=%d Prof=%d Mods=%d Total=%d DC=%d Base=%s Final=%s "
+			  "Award=%d Applied=%d Progress=%d->%d/%d Unlocked=%d" ),
+		*Context, Roll.NaturalRoll, Roll.AttributeModifier, Roll.ProficiencyBonus,
+		Roll.ModifierResolution.TotalModifier, Roll.TotalResult, Roll.DifficultyClass,
+		PickLockDegreeName( Roll.DegreeOfSuccess.BaseDegree ), Final, Outcome.SuccessesToAdd, 
+		Outcome.GetAppliedSuccesses(), Outcome.PreviousSuccesses, State.GetCurrentSuccesses(), 
+		State.GetRequiredSuccesses(), int32( State.IsUnlocked() ) );
+
+	const FString Message = FString::Printf( TEXT( "%s | d20 %d | %d vs DC %d | %d/%d%s" ),
+		Final, Roll.NaturalRoll, Roll.TotalResult, Roll.DifficultyClass, State.GetCurrentSuccesses(), 
+		State.GetRequiredSuccesses(), State.IsUnlocked() ? TEXT( " | OPEN" ) : TEXT( "" ) );
+	ShowPickLockMessage( Message, Outcome.GetAppliedSuccesses() > 0 ? FColor::Green : FColor::Yellow );
 }// HandleLockInteraction

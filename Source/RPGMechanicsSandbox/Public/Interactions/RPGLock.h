@@ -14,7 +14,7 @@ class USceneComponent;
 class UStaticMeshComponent;
 
 UCLASS()
-class ARPGLock : public AActor
+class RPGMECHANICSSANDBOX_API ARPGLock : public AActor
 {
     GENERATED_BODY()
 

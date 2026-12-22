@@ -64,7 +64,7 @@ TOptional<FRPGLockState> ARPGLock::TryAddSuccessesAndGetState( int32 Successes )
     
     NotifyLockStateChanged();
     
-    return StateAfterChange;
+    return TOptional<FRPGLockState> ( StateAfterChange );
 }// TryAddSuccessesAndGetState
 
 bool ARPGLock::Unlock()

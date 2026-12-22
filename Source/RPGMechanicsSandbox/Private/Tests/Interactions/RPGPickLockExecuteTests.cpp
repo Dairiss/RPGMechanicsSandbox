@@ -1,0 +1,416 @@
+﻿#if WITH_DEV_AUTOMATION_TESTS
+
+#include "Math/Vector.h"
+#include "Misc/Optional.h"
+#include "GameplayEffect.h"
+#include "Misc/AutomationTest.h"
+#include "GameplayTagContainer.h"
+#include "AbilitySystemComponent.h"
+#include "UObject/UObjectGlobals.h"
+
+#include "Random/IRPGRandomSource.h"
+#include "Checks/RPGCheckModifierTypes.h"
+#include "GameplayTags/RPGGameplayTags.h"
+
+#include "Components/RPGCheckTypes.h"
+#include "Components/SceneComponent.h"
+#include "Components/RPGCharacterStatsComponent.h"
+
+#include "Data/RPGCharacterStatsData.h"
+#include "Data/Skills/RPGSkillDefinition.h"
+
+#include "Interactions/RPGLock.h"
+#include "Interactions/RPGPickLockAction.h"
+
+#include "Tests/Helpers/RPGTestCharacter.h"
+#include "Tests/Helpers/FixedCheckRandomSource.h"
+#include "Tests/Helpers/RPGPickLockAccessFixture.h"
+#include "Tests/Helpers/RPGTestGameplayEffectFactory.h"
+
+
+namespace
+{
+    struct FRPGPickLockExecuteFixture
+    {
+        FRPGCharacterStatsData Data;
+        FRPGPickLockAccessFixture Scene;
+        URPGSkillDefinition* Skill = nullptr;
+
+        bool ApplyStats( FAutomationTestBase& Test ) const
+        {
+            auto* Stats = Scene.Performer->GetCharacterStatsComponent();
+            return Test.TestNotNull( TEXT( "Stats" ), Stats ) &&
+                Test.TestTrue( TEXT( "Apply stats" ), Stats->TryApplyStatsData( Data ) );
+        }// ApplyStats
+
+        bool Initialize( FAutomationTestBase& Test, int32 Required = 2 )
+        {
+            if( !Scene.Initialize( Test, Required ) )
+                return false;
+
+            Skill = NewObject<URPGSkillDefinition>( Scene.Performer );
+            if( !Test.TestNotNull( TEXT( "Skill" ), Skill ) )
+                return false;
+
+            Skill->ProficiencyTag = RPGTags::Proficiency_Skill_Thievery;
+            Skill->CheckTag = RPGTags::Check_Skill_Thievery;
+            Skill->DefaultAttribute = ERPGAttribute::Dexterity;
+            Data.CharacterLevel = 1;
+            Data.AttributeModifiers.Dexterity = 4;
+            Data.Proficiencies.Add( Skill->ProficiencyTag, ERPGProficiencyRank::Trained );
+            return ApplyStats( Test );
+        }// Initialize
+
+        FRPGPickLockResult Attempt( FAutomationTestBase& Test, int32 Roll, int32 ExpectedCalls ) const
+        {
+            FFixedCheckRandomSource Random( Roll );
+            auto Result = FRPGPickLockAction::Execute( Scene.Performer, Scene.Lock, Skill, Random );
+            Test.TestEqual( TEXT( "RNG calls" ), Random.GetCallCount(), ExpectedCalls );
+            return Result;
+        }// Attempt
+
+        void VerifyState( FAutomationTestBase& Test, int32 Current, bool bOpen ) const
+        {
+            const auto* State = Scene.Lock->GetLockState();
+            if( !Test.TestNotNull( TEXT( "Actor state" ), State ) )
+                return;
+            Test.TestEqual( TEXT( "Actor progress" ), State->GetCurrentSuccesses(), Current );
+            Test.TestEqual( TEXT( "Actor open" ), State->IsUnlocked(), bOpen );
+        }// VerifyState
+    };
+
+    template<typename T>
+    void ExpectPickLockError( FAutomationTestBase& Test, const FString& Name, const FRPGPickLockResult& Result, 
+                            T Expected )
+    {
+        if( !Test.TestTrue( Name + TEXT( " - error" ), Result.HasError() ) )
+            return;
+        const T* Error = Result.GetError().TryGet<T>();
+        if( Test.TestNotNull( Name + TEXT( " - category" ), Error ) )
+            Test.TestTrue( Name + TEXT( " - reason" ), *Error == Expected );
+    }// ExpectPickLockError
+
+    template<typename T>
+    void ExpectPickLockCheckError( FAutomationTestBase& Test, const FString& Name, const FRPGPickLockResult& Result, 
+                                T Expected )
+    {
+        if( !Test.TestTrue( Name + TEXT( " - error" ), Result.HasError() ) )
+            return;
+        const auto* SkillError = Result.GetError().TryGet<FRPGSkillCheckError>();
+        if( !Test.TestNotNull( Name + TEXT( " - check" ), SkillError ) )
+            return;
+        const T* Error = SkillError->TryGet<T>();
+        if( Test.TestNotNull( Name + TEXT( " - category" ), Error ) )
+            Test.TestTrue( Name + TEXT( " - reason" ), *Error == Expected );
+    }// ExpectPickLockCheckError
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+    FRPGPickLockDegreesTest, "RPGMechanicsSandbox.Interactions.PickLock.Execute.Degrees",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter )
+
+bool FRPGPickLockDegreesTest::RunTest( const FString& Parameters )
+{
+    using EDegree = PF2e::EDegreeOfSuccess;
+    struct FCase
+    {
+        int32 Roll;
+        int32 Required;
+        EDegree Base;
+        EDegree Final;
+        int32 Award;
+        int32 Applied;
+    };
+    const FCase Cases[] = {
+        { 13, 2, EDegree::Success, EDegree::Success, 1, 1 },
+        { 20, 2, EDegree::Success, EDegree::CriticalSuccess, 2, 2 },
+        {  5, 2, EDegree::Failure, EDegree::Failure, 0, 0 },
+        {  1, 2, EDegree::CriticalFailure, EDegree::CriticalFailure, 0, 0 },
+        { 20, 1, EDegree::Success, EDegree::CriticalSuccess, 2, 1 }
+    };
+
+    for( const FCase& Case : Cases )
+    {
+        FRPGPickLockExecuteFixture Fixture;
+        if( !Fixture.Initialize( *this, Case.Required ) )
+            return false;
+
+        const FString Name = FString::Printf( TEXT( "d20 = %d threshold = %d " ), Case.Roll, Case.Required );
+        const auto Result = Fixture.Attempt( *this, Case.Roll, 1 );
+        if( !TestTrue( Name + TEXT( "Outcome" ), Result.HasValue() ) )
+            return false;
+
+        const auto& O = Result.GetValue();
+        TestEqual( Name + TEXT( "Natural" ), O.CheckResult.NaturalRoll, Case.Roll );
+        TestEqual( Name + TEXT( "DC" ), O.CheckResult.DifficultyClass, 20 );
+        TestEqual( Name + TEXT( "Total" ), O.CheckResult.TotalResult, Case.Roll + 7 );
+        TestEqual( Name + TEXT( "Base" ), O.CheckResult.DegreeOfSuccess.BaseDegree, Case.Base );
+        TestEqual( Name + TEXT( "Final" ), O.CheckResult.DegreeOfSuccess.FinalDegree, Case.Final );
+        TestEqual( Name + TEXT( "Previous" ), O.PreviousSuccesses, 0 );
+        TestEqual( Name + TEXT( "Award" ), O.SuccessesToAdd, Case.Award );
+        TestEqual( Name + TEXT( "Delta" ), O.GetAppliedSuccesses(), Case.Applied );
+        TestEqual( Name + TEXT( "Snapshot" ), O.StateAfter.GetCurrentSuccesses(), Case.Applied );
+        TestEqual( Name + TEXT( "Open" ), O.StateAfter.IsUnlocked(), Case.Applied == Case.Required );
+        Fixture.VerifyState( *this, Case.Applied, Case.Applied == Case.Required );
+    }
+    
+    return true;
+}// FRPGPickLockDegreesTest::RunTest
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+    FRPGPickLockRetriesTest, "RPGMechanicsSandbox.Interactions.PickLock.Execute.Retries",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter )
+
+bool FRPGPickLockRetriesTest::RunTest( const FString& Parameters )
+{
+    FRPGPickLockExecuteFixture Fixture;
+    if( !Fixture.Initialize( *this ) )
+        return false;
+
+    const auto First = Fixture.Attempt( *this, 13, 1 );
+    if( !TestTrue( TEXT( "First outcome" ), First.HasValue() ) )
+        return false;
+    Fixture.VerifyState( *this, 1, false );
+
+    for( int32 Roll : { 5, 1 } )
+    {
+        const auto Miss = Fixture.Attempt( *this, Roll, 1 );
+        if( !TestTrue( TEXT( "Failure is an outcome" ), Miss.HasValue() ) )
+            return false;
+        TestEqual( TEXT( "No progress" ), Miss.GetValue().GetAppliedSuccesses(), 0 );
+        Fixture.VerifyState( *this, 1, false );
+    }
+
+    const auto Final = Fixture.Attempt( *this, 20, 1 );
+    if( !TestTrue( TEXT( "Critical success" ), Final.HasValue() ) )
+        return false;
+    
+    TestEqual( TEXT( "Previous" ), Final.GetValue().PreviousSuccesses, 1 );
+    TestEqual( TEXT( "Award" ), Final.GetValue().SuccessesToAdd, 2 );
+    TestEqual( TEXT( "Clamped delta" ), Final.GetValue().GetAppliedSuccesses(), 1 );
+    TestEqual( TEXT( "Old snapshot" ), First.GetValue().StateAfter.GetCurrentSuccesses(), 1 );
+    TestFalse( TEXT( "Old snapshot still closed" ), First.GetValue().StateAfter.IsUnlocked() );
+
+    ExpectPickLockError( *this, TEXT( "Open lock" ), Fixture.Attempt( *this, 20, 0 ),
+        ERPGPickLockAccessResult::AlreadyUnlocked );
+    Fixture.VerifyState( *this, 2, true );
+    
+    return true;
+}// FRPGPickLockRetriesTest::RunTest
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+    FRPGPickLockRejectionsTest, "RPGMechanicsSandbox.Interactions.PickLock.Execute.Rejections",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter )
+
+bool FRPGPickLockRejectionsTest::RunTest( const FString& Parameters )
+{
+    using EAccess = ERPGPickLockAccessResult;
+    using EAction = ERPGPickLockActionError;
+    using EPrep = ERPGCheckPreparationError;
+    
+    FRPGPickLockExecuteFixture Fixture;
+    if( !Fixture.Initialize( *this ) )
+        return false;
+
+    FFixedCheckRandomSource Source( 20 );
+    ExpectPickLockError( *this, TEXT( "Missing character" ),
+        FRPGPickLockAction::Execute( nullptr, Fixture.Scene.Lock, Fixture.Skill, Source ), 
+        EAccess::InvalidPerformer );
+    ExpectPickLockError( *this, TEXT( "Missing lock" ),
+        FRPGPickLockAction::Execute( Fixture.Scene.Performer, nullptr, Fixture.Skill, Source ), 
+        EAccess::InvalidTarget );
+    TestEqual( TEXT( "No participant RNG" ), Source.GetCallCount(), 0 );
+
+    const FVector Origin = Fixture.Scene.Performer->GetActorLocation();
+    auto* Saved = Fixture.Skill;
+    
+    Fixture.Skill = nullptr;
+    Fixture.Scene.InteractionPoint->SetWorldLocation( Origin + FVector( 151, 0, 0 ) );
+    ExpectPickLockError( *this, TEXT( "Range first" ), 
+        Fixture.Attempt( *this, 20, 0 ), EAccess::TooFar );
+    
+    Fixture.Scene.InteractionPoint->SetWorldLocation( Origin + FVector( 100, 0, 0 ) );
+    ExpectPickLockCheckError( *this, TEXT( "Missing DA" ), 
+        Fixture.Attempt( *this, 20, 0 ), EPrep::MissingSkillDefinition );
+    
+    Fixture.Skill = Saved;
+    FRPGLockTestAccess::SetPickable( *Fixture.Scene.Lock, false );
+    ExpectPickLockError( *this, TEXT( "Disabled" ), 
+        Fixture.Attempt( *this, 20, 0 ), EAccess::NotPickable );
+    FRPGLockTestAccess::SetPickable( *Fixture.Scene.Lock, true );
+
+    Fixture.Skill->CheckTag = RPGTags::Check_Skill_Athletics;
+    ExpectPickLockError( *this, TEXT( "Wrong check" ), 
+        Fixture.Attempt( *this, 20, 0 ), EAction::WrongSkillDefinition );
+    
+    Fixture.Skill->CheckTag = RPGTags::Check_Skill_Thievery;
+    Fixture.Skill->ProficiencyTag = RPGTags::Proficiency_Skill_Athletics;
+    ExpectPickLockError( *this, TEXT( "Wrong proficiency" ), Fixture.Attempt( *this, 20, 0 ),
+        EAction::WrongSkillDefinition );
+    
+    Fixture.Skill->ProficiencyTag = RPGTags::Proficiency_Skill_Thievery;
+    Fixture.Skill->DefaultAttribute = ERPGAttribute::Intelligence;
+    ExpectPickLockError( *this, TEXT( "Wrong attribute" ), 
+        Fixture.Attempt( *this, 20, 0 ), EAction::WrongSkillDefinition );
+    Fixture.Skill->DefaultAttribute = ERPGAttribute::Dexterity;
+
+    Fixture.Data.Proficiencies.Reset();
+    if( !Fixture.ApplyStats( *this ) )
+        return false;
+    
+    ExpectPickLockCheckError( *this, TEXT( "Missing rank" ), 
+        Fixture.Attempt( *this, 20, 0 ), EPrep::MissingOrInvalidProficiency );
+
+    Fixture.Data.Proficiencies.Add( Fixture.Skill->ProficiencyTag, ERPGProficiencyRank::Untrained );
+    if( !Fixture.ApplyStats( *this ) )
+        return false;
+    
+    ExpectPickLockError( *this, TEXT( "Untrained" ), Fixture.Attempt( *this, 20, 0 ),
+        EAction::InsufficientProficiency );
+    Fixture.VerifyState( *this, 0, false );
+    
+    return true;
+}// FRPGPickLockRejectionsTest::RunTest
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+    FRPGPickLockResolutionErrorsTest, "RPGMechanicsSandbox.Interactions.PickLock.Execute.ResolutionErrors",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter )
+
+bool FRPGPickLockResolutionErrorsTest::RunTest( const FString& Parameters )
+{
+    FRPGPickLockExecuteFixture Fixture;
+    if( !Fixture.Initialize( *this ) )
+        return false;
+
+    ExpectPickLockCheckError( *this, TEXT( "Invalid d20" ), 
+        Fixture.Attempt( *this, 21, 1 ), PF2e::ECheckResolveError::DiceRollFailed );
+    
+    Fixture.Data.AttributeModifiers.Dexterity = MAX_int32;
+    if( !Fixture.ApplyStats( *this ) )
+        return false;
+    
+    ExpectPickLockCheckError( *this, TEXT( "Overflow after roll" ), 
+    Fixture.Attempt( *this, 13, 1 ), PF2e::ECheckResolveError::TotalOutOfRange );
+    Fixture.VerifyState( *this, 0, false );
+    
+    return true;
+}// FRPGPickLockResolutionErrorsTest::RunTest
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+    FRPGPickLockEffectsTest, "RPGMechanicsSandbox.Interactions.PickLock.Execute.GameplayEffects",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter )
+
+bool FRPGPickLockEffectsTest::RunTest( const FString& Parameters )
+{
+    using FFactory = FRPGTestGameplayEffectFactory;
+    
+    FRPGPickLockExecuteFixture Fixture;
+    if( !Fixture.Initialize( *this ) )
+        return false;
+    
+    auto* ASC = Fixture.Scene.Performer->GetAbilitySystemComponent();
+    if( !TestNotNull( TEXT( "ASC" ), ASC ) )
+        return false;
+
+    // BeginPlay персонажа уже вызвал InitAbilityActorInfo.
+    auto* Penalty = FFactory::CreateEffect( { FFactory::CreateRule(
+        FName( TEXT( "ThieveryPenalty" ) ), ERPGModifierType::Status, -1,
+        Fixture.Skill->CheckTag ) } );
+    
+    const auto Handle = FFactory::ApplyEffect( *ASC, Penalty );
+    if( !TestTrue( TEXT( "Applied penalty" ), Handle.IsValid() ) )
+        return false;
+
+    const auto WithPenalty = Fixture.Attempt( *this, 13, 1 );
+    if( !TestTrue( TEXT( "First outcome" ), WithPenalty.HasValue() ) )
+        return false;
+    
+    Fixture.VerifyState( *this, 0, false );
+    TestEqual( TEXT( "Failure at 19" ), WithPenalty.GetValue().CheckResult.DegreeOfSuccess.FinalDegree,
+        PF2e::EDegreeOfSuccess::Failure );
+
+    if( !TestTrue( TEXT( "Remove penalty" ), ASC->RemoveActiveGameplayEffect( Handle, -1 ) ) )
+        return false;
+    
+    const auto WithoutPenalty = Fixture.Attempt( *this, 13, 1 );
+    if( !TestTrue( TEXT( "Second outcome" ), WithoutPenalty.HasValue() ) )
+        return false;
+    
+    TestEqual( TEXT( "Old total" ), WithPenalty.GetValue().CheckResult.TotalResult, 19 );
+    TestEqual( TEXT( "Included modifier" ),
+        WithPenalty.GetValue().CheckResult.ModifierResolution.TotalModifier, -1 );
+    TestEqual( TEXT( "New total" ), WithoutPenalty.GetValue().CheckResult.TotalResult, 20 );
+    Fixture.VerifyState( *this, 1, false );
+
+    auto* Invalid = FFactory::CreateEffect( { FFactory::CreateRule(
+        FName( TEXT( "InvalidRule" ) ), ERPGModifierType::Status, -1, FGameplayTagQuery{} ) } );
+    const auto InvalidHandle = FFactory::ApplyEffect( *ASC, Invalid );
+    if( !TestTrue( TEXT( "Applied invalid rule" ), InvalidHandle.IsValid() ) )
+        return false;
+
+    Fixture.Data.Proficiencies.Add( Fixture.Skill->ProficiencyTag, ERPGProficiencyRank::Untrained );
+    if( !Fixture.ApplyStats( *this ) )
+        return false;
+    
+    ExpectPickLockError( *this, TEXT( "Rank before collector" ), 
+        Fixture.Attempt( *this, 13, 0 ), 
+        ERPGPickLockActionError::InsufficientProficiency );
+
+    Fixture.Data.Proficiencies.Add( Fixture.Skill->ProficiencyTag, ERPGProficiencyRank::Trained );
+    if( !Fixture.ApplyStats( *this ) )
+        return false;
+    
+    AddExpectedErrorPlain( TEXT( "Modifier collection failed." ), 
+        EAutomationExpectedErrorFlags::Contains, 1 );
+    ExpectPickLockCheckError( *this, TEXT( "Broken rule" ), 
+        Fixture.Attempt( *this, 13, 0 ), 
+        ERPGCheckPreparationError::ModifierCollectionFailed );
+    
+    Fixture.VerifyState( *this, 1, false );
+    TestTrue( TEXT( "Remove invalid rule" ), 
+        ASC->RemoveActiveGameplayEffect( InvalidHandle, -1 ) );
+    
+    return true;
+}// FRPGPickLockEffectsTest::RunTest
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+    FRPGPickLockTargetChangedTest, "RPGMechanicsSandbox.Interactions.PickLock.Execute.TargetChanged",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter )
+
+bool FRPGPickLockTargetChangedTest::RunTest( const FString& Parameters )
+{
+    // Искусственный побочный эффект проверяет защиту между допуском и применением.
+    struct FUnlockDuringRoll final : IRPGRandomSource
+    {
+        explicit FUnlockDuringRoll( ARPGLock& InTarget ) : Target( InTarget ) {}
+
+        virtual TOptional<int32> GenerateInt( int32 Min, int32 Max ) override
+        {
+            ++Calls;
+            bOpened = Target.Unlock();
+            return 13;
+        }
+
+        ARPGLock& Target;
+        int32 Calls = 0;
+        bool bOpened = false;
+    };
+
+    FRPGPickLockExecuteFixture Fixture;
+    if( !Fixture.Initialize( *this ) )
+        return false;
+
+    FUnlockDuringRoll Random( *Fixture.Scene.Lock );
+    const auto Result = FRPGPickLockAction::Execute( 
+        Fixture.Scene.Performer, Fixture.Scene.Lock, Fixture.Skill, Random );
+    TestTrue( TEXT( "External unlock" ), Random.bOpened );
+    TestEqual( TEXT( "No reroll" ), Random.Calls, 1 );
+    ExpectPickLockError( *this, TEXT( "Changed after access" ), Result,
+        ERPGPickLockActionError::ProgressApplicationFailed );
+    
+    Fixture.VerifyState( *this, 0, true );
+    
+    return true;
+}// FRPGPickLockTargetChangedTest::RunTest
+
+#endif // WITH_DEV_AUTOMATION_TESTS

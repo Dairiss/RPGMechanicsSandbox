@@ -1,18 +1,17 @@
 #pragma once
 
 #include "CoreMinimal.h"
-//#include "Templates/SubclassOf.h"
 #include "GameFramework/PlayerController.h"
 #include "RPGMechanicsSandboxPlayerController.generated.h"
 
-class UNiagaraSystem;
-class UInputMappingContext;
-class UInputAction;
-class UPathFollowingComponent;
 class ARPGLock;
+class UInputAction;
+class UNiagaraSystem;
+class URPGSkillDefinition;
+class UInputMappingContext;
+class UPathFollowingComponent;
 
-DECLARE_LOG_CATEGORY_EXTERN(LogTemplateCharacter, Log, All);
-
+DECLARE_LOG_CATEGORY_EXTERN( LogTemplateCharacter, Log, All );
 
 UCLASS(abstract)
 class ARPGMechanicsSandboxPlayerController : public APlayerController
@@ -45,6 +44,10 @@ protected:
 	virtual void SetupInputComponent() override;
 	
 private:
+	
+	UPROPERTY( EditDefaultsOnly, Category = "RPG|Interaction" )
+	TObjectPtr<URPGSkillDefinition> ThieverySkillDefinition = nullptr;
+	
 	enum class EPointerInputMode : uint8
 	{
 		None,
@@ -55,7 +58,6 @@ private:
 	EPointerInputMode PointerInputMode = EPointerInputMode::None;
 	
 	bool bHasValidDestination = false;
-
 	
 	void OnMouseInputStarted();
 	void OnSetDestinationTriggered();
