@@ -401,8 +401,8 @@ bool FRPGPickLockTargetChangedTest::RunTest( const FString& Parameters )
         return false;
 
     FUnlockDuringRoll Random( *Fixture.Scene.Lock );
-    const auto Result = FRPGPickLockAction::Execute( 
-        Fixture.Scene.Performer, Fixture.Scene.Lock, Fixture.Skill, Random );
+    const auto Result = FRPGPickLockAction::Execute(  Fixture.Scene.Performer, 
+        Fixture.Scene.Lock, Fixture.Skill, Random );
     TestTrue( TEXT( "External unlock" ), Random.bOpened );
     TestEqual( TEXT( "No reroll" ), Random.Calls, 1 );
     ExpectPickLockError( *this, TEXT( "Changed after access" ), Result,
@@ -412,5 +412,89 @@ bool FRPGPickLockTargetChangedTest::RunTest( const FString& Parameters )
     
     return true;
 }// FRPGPickLockTargetChangedTest::RunTest
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+    FRPGPickLockSnapshotTest, "RPGMechanicsSandbox.Interactions.PickLock.Phases.Snapshot",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter )
+
+bool FRPGPickLockSnapshotTest::RunTest( const FString& Parameters )
+{
+    using FAction = FRPGPickLockAction;
+    using FFactory = FRPGTestGameplayEffectFactory;
+    FRPGPickLockExecuteFixture Fixture;
+    if( !Fixture.Initialize( *this ) )
+        return false;
+
+    auto* ASC = Fixture.Scene.Performer->GetAbilitySystemComponent();
+    if( !TestNotNull( TEXT( "ASC" ), ASC ) )
+        return false;
+
+    auto* Penalty = FFactory::CreateEffect( { FFactory::CreateRule(
+        FName( TEXT( "SnapshotPenalty" ) ), ERPGModifierType::Status, -1, Fixture.Skill->CheckTag ) } );
+    const auto GE = FFactory::ApplyEffect( *ASC, Penalty );
+    if( !TestTrue( TEXT( "Apply GE" ), GE.IsValid() ) )
+        return false;
+
+    const auto Prepared = FAction::Prepare( Fixture.Scene.Performer, 
+        Fixture.Scene.Lock, Fixture.Skill );
+    if( !TestTrue( TEXT( "Prepare with GE" ), Prepared.HasValue() ) ||
+        !TestTrue( TEXT( "Remove GE" ), ASC->RemoveActiveGameplayEffect( GE, -1 ) ) )
+        return false;
+
+    FFixedCheckRandomSource Source( 13 );
+    const auto Old = FAction::ResolveAndApply( Fixture.Scene.Performer, Fixture.Scene.Lock, 
+        Prepared.GetValue(), &Source );
+    if( !TestTrue( TEXT( "Resolve snapshot" ), Old.HasValue() ) )
+        return false;
+
+    TestEqual( TEXT( "One roll" ), Source.GetCallCount(), 1 );
+    TestEqual( TEXT( "Old total" ), Old.GetValue().CheckResult.TotalResult, 19 );
+    Fixture.VerifyState( *this, 0, false );
+
+    const auto Fresh = Fixture.Attempt( *this, 13, 1 );
+    if( !TestTrue( TEXT( "Fresh attempt" ), Fresh.HasValue() ) )
+        return false;
+
+    TestEqual( TEXT( "Fresh total" ), Fresh.GetValue().CheckResult.TotalResult, 20 );
+    TestEqual( TEXT( "Old snapshot intact" ), Old.GetValue().StateAfter.GetCurrentSuccesses(), 0 );
+    Fixture.VerifyState( *this, 1, false );
+    
+    return true;
+}// FRPGPickLockSnapshotTest::RunTest
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+    FRPGPickLockRevalidateTest, "RPGMechanicsSandbox.Interactions.PickLock.Phases.Revalidate",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter )
+
+bool FRPGPickLockRevalidateTest::RunTest( const FString& Parameters )
+{
+    using FAction = FRPGPickLockAction;
+    FRPGPickLockExecuteFixture Fixture;
+    if( !Fixture.Initialize( *this ) )
+        return false;
+
+    const auto Prepared = FAction::Prepare( Fixture.Scene.Performer, Fixture.Scene.Lock, 
+        Fixture.Skill );
+    if( !TestTrue( TEXT( "Prepare" ), Prepared.HasValue() ) )
+        return false;
+
+    FFixedCheckRandomSource Source( 13 );
+    auto Mismatched = Prepared.GetValue();
+    Mismatched.DifficultyClass = 25;
+    ExpectPickLockError( *this, TEXT( "DC mismatch" ),
+        FAction::ResolveAndApply( Fixture.Scene.Performer, Fixture.Scene.Lock, Mismatched, &Source ),
+        ERPGPickLockActionError::DifficultyClassChanged );
+
+    if( !TestTrue( TEXT( "External unlock before resolve" ), Fixture.Scene.Lock->Unlock() ) )
+        return false;
+
+    ExpectPickLockError( *this, TEXT( "Opened after prepare" ),
+        FAction::ResolveAndApply( Fixture.Scene.Performer, Fixture.Scene.Lock, Prepared.GetValue(), &Source ),
+        ERPGPickLockAccessResult::AlreadyUnlocked );
+    TestEqual( TEXT( "No rolls" ), Source.GetCallCount(), 0 );
+    Fixture.VerifyState( *this, 0, true );
+    
+    return true;
+}// FRPGPickLockRevalidateTest::RunTest
 
 #endif // WITH_DEV_AUTOMATION_TESTS

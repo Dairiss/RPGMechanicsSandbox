@@ -16,6 +16,8 @@ const TCHAR* LexToString( const ERPGPickLockActionError Error )
             return TEXT( "InvalidDegree" );
         case ProgressApplicationFailed: 
             return TEXT( "ProgressApplicationFailed" );
+        case DifficultyClassChanged:
+            return TEXT( "DifficultyClassChanged" );
     }
     return TEXT( "UnknownPickLockActionError" );
 }// LexToString

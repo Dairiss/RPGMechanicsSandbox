@@ -28,7 +28,8 @@ enum class ERPGPickLockActionError : uint8
     InsufficientProficiency,
     MissingCheckComponent,
     InvalidDegree,
-    ProgressApplicationFailed
+    ProgressApplicationFailed,
+    DifficultyClassChanged
 };
 
 struct FRPGPickLockOutcome

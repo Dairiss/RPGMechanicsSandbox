@@ -10,6 +10,7 @@ class IRPGRandomSource;
 class ARPGCharacterBase;
 class URPGSkillDefinition;
 
+using FRPGPickLockPrepareResult = TValueOrError<PF2e::FCheckRequest, FRPGPickLockError>;
 
 class FRPGPickLockAction
 {
@@ -18,13 +19,19 @@ public:
     
     static ERPGPickLockAccessResult CheckAccess( const ARPGCharacterBase* Performer, const ARPGLock* Target );
     
+    static FRPGPickLockPrepareResult Prepare( const ARPGCharacterBase* Performer, const ARPGLock* Target,
+        const URPGSkillDefinition* Thievery );
+    
+    static FRPGPickLockResult ResolveAndApply( const ARPGCharacterBase* Performer, ARPGLock* Target,
+        const PF2e::FCheckRequest& Request, IRPGRandomSource* RandomSource = nullptr );
+    
     static FRPGPickLockResult Execute( const ARPGCharacterBase* Performer, ARPGLock* Target,
         const URPGSkillDefinition* Thievery );
     
+#if WITH_DEV_AUTOMATION_TESTS
     static FRPGPickLockResult Execute( const ARPGCharacterBase* Performer, ARPGLock* Target,
         const URPGSkillDefinition* Thievery, IRPGRandomSource& RandomSource );
     
-private:
-    static FRPGPickLockResult ExecuteInternal( const ARPGCharacterBase* Performer, ARPGLock* Target,
-        const URPGSkillDefinition* Thievery, IRPGRandomSource* RandomSource );
+#endif
+    
 };

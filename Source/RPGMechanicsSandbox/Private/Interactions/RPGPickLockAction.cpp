@@ -151,20 +151,8 @@ ERPGPickLockAccessResult FRPGPickLockAction::CheckAccess( const ARPGCharacterBas
     return ERPGPickLockAccessResult::Allowed;
 }// CheckAccess
 
-FRPGPickLockResult FRPGPickLockAction::Execute( const ARPGCharacterBase* Performer, ARPGLock* Target,
+FRPGPickLockPrepareResult FRPGPickLockAction::Prepare( const ARPGCharacterBase* Performer, const ARPGLock* Target,
     const URPGSkillDefinition* Thievery )
-{
-    return ExecuteInternal( Performer, Target, Thievery, nullptr );
-}// Execute
-
-FRPGPickLockResult FRPGPickLockAction::Execute( const ARPGCharacterBase* Performer, ARPGLock* Target,
-    const URPGSkillDefinition* Thievery, IRPGRandomSource& RandomSource )
-{
-    return ExecuteInternal( Performer, Target, Thievery, &RandomSource );
-}// Execute with RandomSource
-
-FRPGPickLockResult FRPGPickLockAction::ExecuteInternal( const ARPGCharacterBase* Performer, ARPGLock* Target,
-    const URPGSkillDefinition* Thievery, IRPGRandomSource* RandomSource )
 {
     using EAction = ERPGPickLockActionError;
     using EAccess = ERPGPickLockAccessResult;
@@ -195,16 +183,59 @@ FRPGPickLockResult FRPGPickLockAction::ExecuteInternal( const ARPGCharacterBase*
     if( !IsValid( Check ) )
         return MakeError( PickLockActionError( EAction::MissingCheckComponent ) );
     
-    const auto Prepared = Check->PrepareSkillCheck( Thievery, Target->GetDifficultyClass() );
+    auto Prepared = Check->PrepareSkillCheck( Thievery, Target->GetDifficultyClass() );
     if( Prepared.HasError() )
         return MakeError( PickLockPreparationError( Prepared.GetError() ) );
     
-    const auto& Request = Prepared.GetValue();
-    auto Resolved = RandomSource ? Check->ResolvePreparedCheck( Request, *RandomSource ) : 
-                                                     Check->ResolvePreparedCheck( Request );
+    return MakeValue( Prepared.StealValue() );
+}// Prepare
+
+FRPGPickLockResult FRPGPickLockAction::ResolveAndApply( const ARPGCharacterBase* Performer, ARPGLock* Target,
+    const PF2e::FCheckRequest& Request, IRPGRandomSource* RandomSource )
+{
+    using EAction = ERPGPickLockActionError;
+    using EAccess = ERPGPickLockAccessResult;
+    
+    const EAccess Access = CheckAccess( Performer, Target );
+    if( Access != EAccess::Allowed )
+        return MakeError( FRPGPickLockError( TInPlaceType<EAccess>{}, Access ) );
+    
+    if( Target->GetDifficultyClass() != Request.DifficultyClass )
+        return MakeError( PickLockActionError( EAction::DifficultyClassChanged ) );
+    
+    const auto* Check = Performer->GetCheckComponent();
+    if( !IsValid( Check ) )
+        return MakeError( PickLockActionError( EAction::MissingCheckComponent ) );
+    
+    auto Resolved = RandomSource ? Check->ResolvePreparedCheck( Request, *RandomSource ) :
+                                                     Check->ResolvePreparedCheck( Request ); 
     
     if( Resolved.HasError() )
         return MakeError( PickLockCheckError( Resolved.GetError() ) );
     
     return ApplyPickLockResult( Target, Resolved.StealValue() );
-}// ExecuteInternal
+}// ResolveAndApply
+
+FRPGPickLockResult FRPGPickLockAction::Execute( const ARPGCharacterBase* Performer, ARPGLock* Target,
+                                                const URPGSkillDefinition* Thievery )
+{
+    const auto Prepared = Prepare( Performer, Target, Thievery );
+    if( Prepared.HasError() )
+        return MakeError( Prepared.GetError() );
+    
+    return ResolveAndApply( Performer, Target, Prepared.GetValue() );
+}// Execute
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+FRPGPickLockResult FRPGPickLockAction::Execute( const ARPGCharacterBase* Performer, ARPGLock* Target,
+    const URPGSkillDefinition* Thievery, IRPGRandomSource& RandomSource )
+{
+    const auto Prepared = Prepare( Performer, Target, Thievery );
+    if( Prepared.HasError() )
+        return MakeError( Prepared.GetError() );
+    
+    return ResolveAndApply( Performer, Target, Prepared.GetValue(), &RandomSource );
+}// Execute with RandomSource
+
+#endif
