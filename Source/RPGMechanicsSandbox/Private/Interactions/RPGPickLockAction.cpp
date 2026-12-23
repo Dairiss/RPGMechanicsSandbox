@@ -7,6 +7,7 @@
 #include "Components/RPGCheckComponent.h"
 #include "Components/RPGCharacterStatsComponent.h"
 
+#include "Random/IRPGRandomSource.h"
 #include "Data/RPGProficiencyTypes.h"
 #include "Data/RPGCharacterStatsTypes.h"
 #include "Data/Skills/RPGSkillDefinition.h"
@@ -26,25 +27,6 @@
 
 #include "CollisionQueryParams.h"
 #include "UObject/UObjectGlobals.h"
-
-const TCHAR* LexToString( ERPGPickLockActionError Error )
-{
-    using enum ERPGPickLockActionError;
-    switch( Error )
-    {
-        case WrongSkillDefinition:     
-            return TEXT( "WrongSkillDefinition" );
-        case InsufficientProficiency:  
-            return TEXT( "InsufficientProficiency" );
-        case MissingCheckComponent:    
-            return TEXT( "MissingCheckComponent" );
-        case InvalidDegree:            
-            return TEXT( "InvalidDegree" );
-        case ProgressApplicationFailed: 
-            return TEXT( "ProgressApplicationFailed" );
-    }
-    return TEXT( "UnknownPickLockActionError" );
-}// LexToString
 
 namespace 
 {
@@ -93,7 +75,7 @@ namespace
         if( !Successes.IsSet() )
             return MakeError( PickLockActionError( EAction::InvalidDegree ) );
         
-        // После Resolve уже состоялся броско, поэтому нельзя автоматически повторять попытку
+        // После Resolve уже состоялся бросок, поэтому нельзя автоматически повторять попытку
         if( !IsValid( Target ) || Target->IsActorBeingDestroyed() )
             return MakeError( PickLockActionError( EAction::ProgressApplicationFailed ) );
         
@@ -150,7 +132,6 @@ ERPGPickLockAccessResult FRPGPickLockAction::CheckAccess( const ARPGCharacterBas
     if( StartPoint.ContainsNaN() )
         return ERPGPickLockAccessResult::InvalidPerformerLocation;
     
-    
     const double DistanceSquared = FVector::DistSquared( StartPoint, EndPoint );
     if( DistanceSquared > FMath::Square( MaxInteractionDistance ) )
         return ERPGPickLockAccessResult::TooFar;
@@ -169,39 +150,6 @@ ERPGPickLockAccessResult FRPGPickLockAction::CheckAccess( const ARPGCharacterBas
     
     return ERPGPickLockAccessResult::Allowed;
 }// CheckAccess
-
-const TCHAR* FRPGPickLockAction::GetAccessResultName( ERPGPickLockAccessResult Result )
-{
-    switch( Result )
-    {
-        case ERPGPickLockAccessResult::Allowed:
-            return TEXT( "Allowed" );
-        case ERPGPickLockAccessResult::InvalidPerformer:
-            return TEXT( "InvalidPerformer" );
-        case ERPGPickLockAccessResult::InvalidTarget:
-            return TEXT( "InvalidTarget" );
-        case ERPGPickLockAccessResult::InvalidWorld:
-            return TEXT( "InvalidWorld" );
-        case ERPGPickLockAccessResult::InvalidLockState:
-            return TEXT( "InvalidLockState" );
-        case ERPGPickLockAccessResult::InvalidInteractionPoint:
-            return TEXT( "InvalidInteractionPoint" );
-        case ERPGPickLockAccessResult::InvalidPerformerLocation:
-            return TEXT( "InvalidPerformerLocation" );
-        case ERPGPickLockAccessResult::InvalidInteractionLocation:
-            return TEXT( "InvalidInteractionLocation" );
-        case ERPGPickLockAccessResult::AlreadyUnlocked:
-            return TEXT( "AlreadyUnlocked" );
-        case ERPGPickLockAccessResult::NotPickable:
-            return TEXT( "NotPickable" );
-        case ERPGPickLockAccessResult::TooFar:
-            return TEXT( "TooFar" );
-        case ERPGPickLockAccessResult::Obstructed:
-            return TEXT( "Obstructed" );
-    }
-
-    return TEXT( "Unknown" );
-}// GetAccessResultName
 
 FRPGPickLockResult FRPGPickLockAction::Execute( const ARPGCharacterBase* Performer, ARPGLock* Target,
     const URPGSkillDefinition* Thievery )

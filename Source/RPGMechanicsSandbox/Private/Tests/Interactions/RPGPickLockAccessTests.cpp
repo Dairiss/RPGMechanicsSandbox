@@ -42,7 +42,7 @@ bool FRPGPickLockAccessDistanceTest::RunTest( const FString& Parameters )
         Point->SetWorldLocation( Origin + Offset );
         const EResult Actual = FRPGPickLockAction::CheckAccess( Performer, Lock );
         TestTrue( Name + FString::Printf( TEXT( " - Expected=%s, Actual=%s" ),
-                FRPGPickLockAction::GetAccessResultName( Expected ), FRPGPickLockAction::GetAccessResultName( Actual ) ),
+                LexToString( Expected ), LexToString( Actual ) ),
             Actual == Expected );
     };
 
@@ -225,8 +225,8 @@ bool FRPGPickLockAccessLockStateTest::RunTest( const FString& Parameters )
         const EResult Actual = FRPGPickLockAction::CheckAccess( Performer, Target );
 
         TestTrue( Name + FString::Printf( TEXT( " - Expected=%s, Actual=%s" ),
-            FRPGPickLockAction::GetAccessResultName( Expected ),
-            FRPGPickLockAction::GetAccessResultName( Actual ) ), Actual == Expected );
+            LexToString( Expected ),
+            LexToString( Actual ) ), Actual == Expected );
     };
 
     // Test 1 Исходное состояние

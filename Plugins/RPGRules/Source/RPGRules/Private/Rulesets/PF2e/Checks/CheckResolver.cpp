@@ -19,7 +19,6 @@ namespace PF2e
         // Некорректные уровень, ранг и модификаторы отклоняются до броска
         const auto ProficiencyResult = FProficiencyCalculator::TryCalculateBonus( Request.CharacterLevel,
                 Request.ProficiencyRank );
-
         if( !ProficiencyResult.IsSet() )
             return MakeError( EError::InvalidProficiencyInput );
 
@@ -30,9 +29,7 @@ namespace PF2e
             return MakeError( EError::ModifierResolutionFailed );
 
         constexpr FDiceRollRequest DiceRequest{ 1, Constants::CheckDiceSides, 0 };
-
         const auto RollResult = FDiceRoller::TryRoll( DiceRequest, RandomSource );
-
         if( !RollResult.IsSet() )
             return MakeError( EError::DiceRollFailed );
 
@@ -68,8 +65,7 @@ namespace PF2e
     TOptional<FCheckResult> FCheckResolver::TryResolve( const FCheckRequest& Request,
                                                         IRPGRandomSource& RandomSource )
     {
-        auto Result = Resolve( Request, RandomSource );
-        
+        auto Result = Resolve( Request, RandomSource );        
         if( !Result.HasValue() )
             return {};
         

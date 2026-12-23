@@ -2,6 +2,7 @@
 
 #include "RPGMechanicsSandbox.h"
 #include "Interactions/RPGLock.h"
+#include "Interactions/RPGPickLockTypes.h"
 #include "Interactions/RPGPickLockAction.h"
 
 #include "Components/RPGCheckTypes.h"
@@ -43,7 +44,7 @@ namespace
 			case CriticalSuccess:
 				return TEXT( "CriticalSuccess" );
 		}
-		return TEXT( "Success" );
+		return TEXT( "UnknownDegree" );
 	}
 	
 	void ShowPickLockMessage( const FString& Message, const FColor Color )
@@ -63,7 +64,7 @@ namespace
 			bRejected = *Access == EAccess::AlreadyUnlocked || *Access == EAccess::NotPickable || 
 				*Access == EAccess::TooFar || *Access == EAccess::Obstructed;
 			
-			Reason = FString::Printf( TEXT( "Access: %s" ), FRPGPickLockAction::GetAccessResultName( *Access ) );
+			Reason = FString::Printf( TEXT( "Access: %s" ), LexToString( *Access ) );
 		}
 		else if( const auto* Action = Error.TryGet<ERPGPickLockActionError>() )
 		{
