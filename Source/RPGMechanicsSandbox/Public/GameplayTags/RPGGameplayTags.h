@@ -4,6 +4,9 @@
 
 namespace RPGTags
 {
+    // Gameplay Events
+    UE_DECLARE_GAMEPLAY_TAG_EXTERN( Event_Interaction_PickLock );
+    
     //Proficiency
     UE_DECLARE_GAMEPLAY_TAG_EXTERN( Proficiency );
     UE_DECLARE_GAMEPLAY_TAG_EXTERN( Proficiency_Skill );

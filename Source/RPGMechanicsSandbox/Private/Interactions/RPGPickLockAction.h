@@ -22,6 +22,8 @@ public:
     static FRPGPickLockPrepareResult Prepare( const ARPGCharacterBase* Performer, const ARPGLock* Target,
         const URPGSkillDefinition* Thievery );
     
+    // Request должен быть предварительно подготовлен для переданных Performer и Target
+    // Повторный вызов может привести к новому броску и применению результата
     static FRPGPickLockResult ResolveAndApply( const ARPGCharacterBase* Performer, ARPGLock* Target,
         const PF2e::FCheckRequest& Request, IRPGRandomSource* RandomSource = nullptr );
     

@@ -11,6 +11,9 @@ namespace
 
 namespace RPGTags
 {
+    // Gameplay Events
+    UE_DEFINE_GAMEPLAY_TAG( Event_Interaction_PickLock, "Event.Interaction.PickLock" );
+    
     // Proficiency
     UE_DEFINE_GAMEPLAY_TAG( Proficiency, "Proficiency" );
     UE_DEFINE_GAMEPLAY_TAG( Proficiency_Skill, "Proficiency.Skill" );
