@@ -5,9 +5,10 @@
 #include "AbilitySystemInterface.h"
 #include "RPGCharacterBase.generated.h"
 
+class URPGCheckComponent;
+class URPGSkillDefinition;
 class UAbilitySystemComponent;
 class URPGCharacterStatsComponent;
-class URPGCheckComponent;
 
 UCLASS( Abstract )
 class RPGMECHANICSSANDBOX_API ARPGCharacterBase : public ACharacter,
@@ -28,6 +29,12 @@ protected:
 	virtual void NotifyControllerChanged() override;
 	
 private:
+	
+	void GrantPickLockAbility();
+	
+	UPROPERTY( EditDefaultsOnly, Category = "RPG|Abilities")
+	TObjectPtr<URPGSkillDefinition> PickLockSkillDefinition  = nullptr;
+	
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RPG | Ability System", meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<UAbilitySystemComponent> AbilitySystemComponent;
 	

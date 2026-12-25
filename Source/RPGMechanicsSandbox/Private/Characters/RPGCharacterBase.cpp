@@ -1,17 +1,26 @@
 #include "Characters/RPGCharacterBase.h"
+
 #include "AbilitySystemComponent.h"
+#include "GameplayAbilitySpec.h"
+#include "GameplayAbilitySpecHandle.h"
+
+#include "Templates/SubclassOf.h"
+#include "UObject/UObjectGlobals.h"
 
 #include "Components/RPGCheckComponent.h"
 #include "Components/RPGCharacterStatsComponent.h"
+
+#include "Data/Skills/RPGSkillDefinition.h"
+#include "GAS/Abilities/RPGPickLockAbility.h"
+
+#include "RPGMechanicsSandbox.h"
 
 
 
 ARPGCharacterBase::ARPGCharacterBase()
 {
     AbilitySystemComponent = CreateDefaultSubobject<UAbilitySystemComponent>( TEXT( "AbilitySystemComponent")  );
-    
     CharacterStatsComponent = CreateDefaultSubobject<URPGCharacterStatsComponent>( TEXT( "CharacterStatsComponent" ) );
-    
     CheckComponent = CreateDefaultSubobject<URPGCheckComponent>( TEXT( "CheckComponent" ) );
 }// ARpgCharacterBase
 
@@ -32,7 +41,16 @@ URPGCheckComponent* ARPGCharacterBase::GetCheckComponent() const
 
 void ARPGCharacterBase::BeginPlay()
 {
-    AbilitySystemComponent->InitAbilityActorInfo( this, this );
+    if( IsValid( AbilitySystemComponent.Get() ) )
+    {
+        AbilitySystemComponent->InitAbilityActorInfo( this, this );
+        GrantPickLockAbility();
+    }
+    else
+    {
+        UE_LOG( LogRPGMechanicsSandbox, Error, TEXT( "Missing AbilitySystemComponent on %s" ), 
+            *GetNameSafe( this ) );
+    }
     
     Super::BeginPlay();    
 }// BeginPlay
@@ -45,3 +63,41 @@ void ARPGCharacterBase::NotifyControllerChanged()
         AbilitySystemComponent->GetAvatarActor() == this )
         AbilitySystemComponent->RefreshAbilityActorInfo();
 }// NotifyControllerChanged
+
+void ARPGCharacterBase::GrantPickLockAbility()
+{
+    if( !HasAuthority() || !PickLockSkillDefinition )
+        return;
+    
+    UAbilitySystemComponent* ASC = AbilitySystemComponent.Get();
+    URPGSkillDefinition* Skill = PickLockSkillDefinition.Get();
+    
+    if( !IsValid( Skill ) || 
+        ASC->GetOwnerActor() != this || ASC->GetAvatarActor() != this )
+    {
+        UE_LOG( LogRPGMechanicsSandbox, Error, TEXT( "PickLock: invalid skill or ASC actor info on %s" ),
+            *GetNameSafe( this ) );
+        return;
+    }
+    
+    const TSubclassOf<UGameplayAbility> AbilityClass = URPGPickLockAbility::StaticClass();    
+    if( const FGameplayAbilitySpec* Existing = ASC-> FindAbilitySpecFromClass( AbilityClass ) )
+    {
+        if( Existing->SourceObject.Get() != Skill )
+        {
+            UE_LOG( LogRPGMechanicsSandbox, Error, 
+                TEXT( "PickLock: conflicting source on %s ( existing=%s, requested=%s )" ),
+                *GetNameSafe( this ), *GetNameSafe( Existing->SourceObject.Get() ), *GetNameSafe( Skill ) );
+        }
+        
+        return;
+    }
+    
+    const FGameplayAbilitySpec Spec( AbilityClass, 1, INDEX_NONE, Skill );
+    const FGameplayAbilitySpecHandle Granted = ASC->GiveAbility( Spec );
+    
+    if( !Granted.IsValid() )
+    {
+        UE_LOG( LogRPGMechanicsSandbox, Error, TEXT( "PickLock: GiveAbility failed on %s" ), *GetNameSafe( this ) );
+    }
+}// GrantPickLockAbility
