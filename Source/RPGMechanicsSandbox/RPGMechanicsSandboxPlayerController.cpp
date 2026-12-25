@@ -27,7 +27,6 @@
 #include "EnhancedInputSubsystems.h"
 #include "Navigation/PathFollowingComponent.h"
 
-
 namespace 
 {
 	const TCHAR* PickLockDegreeName( PF2e::EDegreeOfSuccess Degree )
