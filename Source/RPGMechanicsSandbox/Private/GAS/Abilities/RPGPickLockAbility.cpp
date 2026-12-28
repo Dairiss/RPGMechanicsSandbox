@@ -55,7 +55,7 @@ namespace
             GEngine->AddOnScreenDebugMessage( INDEX_NONE, 4.0f, Color, Message );
     }// ShowPickLockMessage
     
-    void ReportPickLockOutcome( const FString& Context, const FRPGPickLockOutcome Outcome, bool bShowOnScreen )
+    void ReportPickLockOutcome( const FString& Context, const FRPGPickLockOutcome& Outcome, bool bShowOnScreen )
     {
         // Тк blueprint мог изменить или уничтожить замок, то используем снимок попытки
         const auto& Roll = Outcome.CheckResult;
@@ -80,7 +80,8 @@ namespace
         ShowPickLockMessage( Message, Outcome.GetAppliedSuccesses() > 0 ? FColor::Green : FColor::Yellow ); 
     }// ReportPickLockOutcome
     
-    void LogPickLockAttemptError( const TCHAR* Phase, const FString& Context, const FRPGPickLockError& Error )
+    void LogPickLockAttemptError( const TCHAR* Phase, const FString& Context, const FRPGPickLockError& Error, 
+        bool bShowOnScreen )
     {
         using EAccess = ERPGPickLockAccessResult;
         FString Reason;
@@ -110,6 +111,9 @@ namespace
         {
             UE_LOG( LogRPGMechanicsSandbox, Error, TEXT( "PickLock %s error: %s, %s" ), Phase, *Reason, *Context );
         }
+        
+        if( bShowOnScreen )
+            ShowPickLockMessage( Reason, bRejected ? FColor::Yellow : FColor::Red );
     }// LogPickLockAttemptError
     
     
@@ -247,7 +251,7 @@ bool URPGPickLockAbility::RunAttempt( FGameplayAbilitySpecHandle Handle, const F
     
     if( Prepared.HasError() )
     {
-        LogPickLockAttemptError( TEXT( "Prepare" ), Context, Prepared.GetError() );
+        LogPickLockAttemptError( TEXT( "Prepare" ), Context, Prepared.GetError(), bShowOnScreen );
         return false;
     }
     
@@ -285,7 +289,7 @@ bool URPGPickLockAbility::RunAttempt( FGameplayAbilitySpecHandle Handle, const F
         Prepared.GetValue(), RandomSource );
     if( Result.HasError() )
     {
-        LogPickLockAttemptError( TEXT( "ResolveAndApply" ), Context, Result.GetError() );
+        LogPickLockAttemptError( TEXT( "ResolveAndApply" ), Context, Result.GetError(), bShowOnScreen );
         return false;
     }
     

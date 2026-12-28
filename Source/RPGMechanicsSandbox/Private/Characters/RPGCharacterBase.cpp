@@ -39,6 +39,47 @@ URPGCheckComponent* ARPGCharacterBase::GetCheckComponent() const
     return CheckComponent.Get();
 }// GetCheckComponent
 
+ERPGThievesToolkitState ARPGCharacterBase::GetThievesToolkitState() const
+{
+    return ThievesToolkitState;
+}// GetThievesToolkitState
+
+bool ARPGCharacterBase::TryBreakThievesToolkit()
+{
+    using EState = ERPGThievesToolkitState;
+    if( !HasAuthority() || IsActorBeingDestroyed() || ThievesToolkitState != EState::Ready )
+        return false;
+    
+    ThievesToolkitState = EState::Broken;
+    return true;
+}// TryBreakThievesToolkitState
+
+bool ARPGCharacterBase::TryReplaceThievesToolkit()
+{
+    using EState = ERPGThievesToolkitState;
+    if( !HasAuthority() || IsActorBeingDestroyed() )
+        return false;
+        
+    if( ThievesToolkitState != EState::Missing && ThievesToolkitState != EState::Broken )
+        return false;
+    
+    ThievesToolkitState = EState::Ready;
+    return true;
+}// TryRepalceThievesToolkitState
+
+bool ARPGCharacterBase::TryRemoveThievesToolkit()
+{
+    using EState = ERPGThievesToolkitState;
+    if( !HasAuthority() || IsActorBeingDestroyed() )
+            return false;
+    
+    if( ThievesToolkitState != EState::Ready && ThievesToolkitState != EState::Broken )
+        return false;
+    
+    ThievesToolkitState = EState::Missing;
+    return true;
+}// TryRemoveThievesToolkitState
+
 void ARPGCharacterBase::BeginPlay()
 {
     if( IsValid( AbilitySystemComponent.Get() ) )

@@ -1,8 +1,11 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "GameFramework/Character.h"
 #include "AbilitySystemInterface.h"
+#include "GameFramework/Character.h"
+
+#include "Data/RPGThievesToolkitTypes.h"
+
 #include "RPGCharacterBase.generated.h"
 
 class URPGCheckComponent;
@@ -24,6 +27,13 @@ public:
 	
 	URPGCheckComponent* GetCheckComponent() const;
 	
+	ERPGThievesToolkitState GetThievesToolkitState() const;
+	
+	// true - если состояние изменилось
+	bool TryBreakThievesToolkit();
+	bool TryReplaceThievesToolkit();
+	bool TryRemoveThievesToolkit();
+	
 protected:
 	virtual void BeginPlay() override;
 	virtual void NotifyControllerChanged() override;
@@ -31,6 +41,9 @@ protected:
 private:
 	
 	void GrantPickLockAbility();
+	
+	UPROPERTY( EditDefaultsOnly, BlueprintReadOnly, Category = "RPG | Equipment", meta = ( AllowPrivateAccess = "true" ) )
+	ERPGThievesToolkitState ThievesToolkitState = ERPGThievesToolkitState::Ready;
 	
 	UPROPERTY( EditDefaultsOnly, Category = "RPG|Abilities")
 	TObjectPtr<URPGSkillDefinition> PickLockSkillDefinition  = nullptr;
