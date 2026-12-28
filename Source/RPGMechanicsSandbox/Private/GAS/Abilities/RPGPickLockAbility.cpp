@@ -34,7 +34,7 @@ namespace
         if( const auto* Access = Error.TryGet<EAccess>() )
         {
             Reason = LexToString( *Access );
-            bRejected = *Access == EAccess::AlreadyUnlocked || *Access == EAccess:: NotPickable || 
+            bRejected = *Access == EAccess::AlreadyUnlocked || *Access == EAccess::NotPickable || 
                 *Access == EAccess::TooFar || *Access == EAccess::Obstructed;
         }
         else if( const auto* Action = Error.TryGet<ERPGPickLockActionError>() )
@@ -143,7 +143,7 @@ void URPGPickLockAbility::ActivateAbility( const FGameplayAbilitySpecHandle Hand
 bool URPGPickLockAbility::RunAttempt( FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo& ActorInfo,
     FGameplayAbilityActivationInfo ActivationInfo, const FGameplayEventData* Event )
 {
-    auto* Performer = Cast<ARPGCharacterBase> ( ActorInfo.AvatarActor.Get() );
+    auto* Performer = Cast<ARPGCharacterBase>( ActorInfo.AvatarActor.Get() );
     if( !IsValid( Performer ) || Performer->IsActorBeingDestroyed() )
     {
         UE_LOG( LogRPGMechanicsSandbox, Warning, TEXT( "PickLock activation: InvalidPerformer" ) );
@@ -151,7 +151,7 @@ bool URPGPickLockAbility::RunAttempt( FGameplayAbilitySpecHandle Handle, const F
     }
     
     UAbilitySystemComponent* ASC = ActorInfo.AbilitySystemComponent.Get();
-    if( IsValid( ASC ) && Performer->GetAbilitySystemComponent() != ASC || ActorInfo.OwnerActor.Get() != Performer )
+    if( !IsValid( ASC ) || Performer->GetAbilitySystemComponent() != ASC || ActorInfo.OwnerActor.Get() != Performer )
     {
         UE_LOG( LogRPGMechanicsSandbox, Error, TEXT( "PickLock activation: inconsistent ActorInfo" ) );
         return false;
@@ -202,8 +202,24 @@ bool URPGPickLockAbility::RunAttempt( FGameplayAbilitySpecHandle Handle, const F
     if( !IsActive() )
         return false;
     
+    // Commit может вызвать подписчиков,
+    // которые изменят исполнителя или его ASC.
+    if( !IsValid( ASC ) || !IsValid( Performer ) || Performer->IsActorBeingDestroyed() ||
+        Performer->GetAbilitySystemComponent() != ASC || ActorInfo.AbilitySystemComponent.Get() != ASC ||
+        ActorInfo.OwnerActor.Get() != Performer || ActorInfo.AvatarActor.Get() != Performer )
+    {
+        UE_LOG( LogRPGMechanicsSandbox, Error, TEXT( "PickLock ActorInfo changed after Commit: %s" ), *Context );
+
+        return false;
+    }
+    
+    IRPGRandomSource* RandomSource = nullptr;
+#if WITH_DEV_AUTOMATION_TESTS
+    RandomSource = TestRandomSource;
+#endif
+    
     const auto Result = FRPGPickLockAction::ResolveAndApply( Performer, WeakTarget.Get(), 
-        Prepared.GetValue() );
+        Prepared.GetValue(), RandomSource );
     if( Result.HasError() )
     {
         LogPickLockAttemptError( TEXT( "ResolveAndApply" ), Context, Result.GetError() );
@@ -220,3 +236,21 @@ bool URPGPickLockAbility::RunAttempt( FGameplayAbilitySpecHandle Handle, const F
     
     return true;
 }// RunAttempt
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+bool URPGPickLockAbility::CommitCheck( FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
+    FGameplayAbilityActivationInfo ActivationInfo, FGameplayTagContainer* OptionalRelevantTags )
+{
+    if( TestRandomSource )
+    {
+        ++TestCommitChecks;
+
+        if( bRejectCommitForTest )
+            return false;
+    }
+
+    return Super::CommitCheck( Handle, ActorInfo, ActivationInfo, OptionalRelevantTags );
+}
+
+#endif

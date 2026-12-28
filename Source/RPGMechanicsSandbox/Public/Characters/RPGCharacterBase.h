@@ -43,4 +43,8 @@ private:
 	
 	UPROPERTY(VisibleAnywhere, Category = "RPG | Character" )
 	TObjectPtr<URPGCheckComponent> CheckComponent;
+	
+#if WITH_DEV_AUTOMATION_TESTS
+	friend struct FRPGPickLockAbilityTestAccess;
+#endif
 };
