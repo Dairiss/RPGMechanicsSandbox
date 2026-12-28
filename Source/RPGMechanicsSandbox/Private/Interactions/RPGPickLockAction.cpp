@@ -216,16 +216,6 @@ FRPGPickLockResult FRPGPickLockAction::ResolveAndApply( const ARPGCharacterBase*
     return ApplyPickLockResult( Target, Resolved.StealValue() );
 }// ResolveAndApply
 
-FRPGPickLockResult FRPGPickLockAction::Execute( const ARPGCharacterBase* Performer, ARPGLock* Target,
-                                                const URPGSkillDefinition* Thievery )
-{
-    const auto Prepared = Prepare( Performer, Target, Thievery );
-    if( Prepared.HasError() )
-        return MakeError( Prepared.GetError() );
-    
-    return ResolveAndApply( Performer, Target, Prepared.GetValue() );
-}// Execute
-
 #if WITH_DEV_AUTOMATION_TESTS
 
 FRPGPickLockResult FRPGPickLockAction::Execute( const ARPGCharacterBase* Performer, ARPGLock* Target,

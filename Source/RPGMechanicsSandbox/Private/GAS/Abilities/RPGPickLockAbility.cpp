@@ -19,12 +19,67 @@
 #include "Interactions/RPGPickLockTypes.h"
 #include "Interactions/RPGPickLockAction.h"
 #include "Data/Skills/RPGSkillDefinition.h"
+#include "Rulesets/PF2e/Checks/CheckTypes.h"
+
+#include "Math/Color.h"
+#include "Engine/Engine.h"
+#include "GameFramework/Pawn.h"
 #include "UObject/WeakObjectPtrTemplates.h"
 
 #include "RPGMechanicsSandbox.h"
 
 namespace 
 {
+    const TCHAR* PickLockDegreeName( PF2e::EDegreeOfSuccess Degree )
+    {
+        using enum PF2e::EDegreeOfSuccess;
+        switch( Degree )
+        {
+            case CriticalFailure:
+                return TEXT( "CriticalFailure" );
+            case Failure:
+                return TEXT( "Failure" );
+            case Success:
+                return TEXT( "Success" );
+            case CriticalSuccess:
+                return TEXT( "CriticalSuccess" );
+        }
+        
+        return TEXT( "UnknownDegree" );
+    }// PickLockDegreeName
+    
+    // TODO: заменить при переходе к UMG
+    void ShowPickLockMessage( const FString& Message, FColor Color )
+    {
+        if( GEngine )
+            GEngine->AddOnScreenDebugMessage( INDEX_NONE, 4.0f, Color, Message );
+    }// ShowPickLockMessage
+    
+    void ReportPickLockOutcome( const FString& Context, const FRPGPickLockOutcome Outcome, bool bShowOnScreen )
+    {
+        // Тк blueprint мог изменить или уничтожить замок, то используем снимок попытки
+        const auto& Roll = Outcome.CheckResult;
+        const auto& State = Outcome.StateAfter;
+        const TCHAR* Final = PickLockDegreeName( Roll.DegreeOfSuccess.FinalDegree );
+        
+        UE_LOG( LogRPGMechanicsSandbox, Log,
+            TEXT( "PickLock outcome: %s, d20=%d DEX=%d Prof=%d Mods=%d Total=%d DC=%d Base=%s Final=%s "
+                  "Award=%d Applied=%d Progress=%d->%d/%d Unlocked=%d" ),
+            *Context, Roll.NaturalRoll, Roll.AttributeModifier, Roll.ProficiencyBonus,
+            Roll.ModifierResolution.TotalModifier, Roll.TotalResult, Roll.DifficultyClass,
+            PickLockDegreeName( Roll.DegreeOfSuccess.BaseDegree ), Final, Outcome.SuccessesToAdd,
+            Outcome.GetAppliedSuccesses(), Outcome.PreviousSuccesses, State.GetCurrentSuccesses(),
+            State.GetRequiredSuccesses(), int32( State.IsUnlocked() ) );
+        
+        if( !bShowOnScreen )
+            return;
+        
+        const FString Message =FString::Printf( TEXT( "%s | d20 %d | %d vs DC %d | %d/%d%s" ),
+            Final, Roll.NaturalRoll, Roll.TotalResult, Roll.DifficultyClass, State.GetCurrentSuccesses(),
+            State.GetRequiredSuccesses(), State.IsUnlocked() ? TEXT( " | OPEN" ) : TEXT( "" ) );
+        ShowPickLockMessage( Message, Outcome.GetAppliedSuccesses() > 0 ? FColor::Green : FColor::Yellow ); 
+    }// ReportPickLockOutcome
+    
     void LogPickLockAttemptError( const TCHAR* Phase, const FString& Context, const FRPGPickLockError& Error )
     {
         using EAccess = ERPGPickLockAccessResult;
@@ -55,7 +110,9 @@ namespace
         {
             UE_LOG( LogRPGMechanicsSandbox, Error, TEXT( "PickLock %s error: %s, %s" ), Phase, *Reason, *Context );
         }
-    }
+    }// LogPickLockAttemptError
+    
+    
 }
 
 URPGPickLockAbility::URPGPickLockAbility( const FObjectInitializer& ObjectInitializer ) : Super( ObjectInitializer )
@@ -86,8 +143,7 @@ bool URPGPickLockAbility::TryActivateForLock( ARPGCharacterBase& Performer, ARPG
         return false;
     }
     
-    UAbilitySystemComponent* ASC = Performer.GetAbilitySystemComponent();
-    
+    UAbilitySystemComponent* ASC = Performer.GetAbilitySystemComponent();    
     FGameplayAbilityActorInfo* ActorInfo = IsValid( ASC ) ? ASC->AbilityActorInfo.Get() : nullptr;
     
     if( !ActorInfo || ActorInfo->AbilitySystemComponent.Get() != ASC || ActorInfo->OwnerActor.Get() != &Performer ||
@@ -98,12 +154,15 @@ bool URPGPickLockAbility::TryActivateForLock( ARPGCharacterBase& Performer, ARPG
         return false;
     }
     
+    const bool bShowOnScreen = Performer.IsPlayerControlled() && Performer.IsLocallyControlled();
     const FGameplayAbilitySpec* Spec = ASC->FindAbilitySpecFromClass( StaticClass() );
     
     if( !Spec || Spec->IsActive() )
     {
-        UE_LOG( LogRPGMechanicsSandbox, Log, TEXT( "PickLock: %s on %s" ), 
-            Spec ? TEXT( "already active" ) : TEXT( "not granted" ), *GetNameSafe( &Performer ) );
+        const TCHAR* Reason = Spec ? TEXT( "Already active" ) : TEXT( "Not granted" );
+        UE_LOG( LogRPGMechanicsSandbox, Log, TEXT( "PickLock: %s on %s" ),  Reason, *GetNameSafe( &Performer ) );
+        if( bShowOnScreen )
+            ShowPickLockMessage( FString::Printf( TEXT( "PickLock: %s " ), Reason ), FColor::Yellow );
         return false;
     }
     
@@ -119,6 +178,8 @@ bool URPGPickLockAbility::TryActivateForLock( ARPGCharacterBase& Performer, ARPG
     if( !bActivated )
     {
         UE_LOG( LogRPGMechanicsSandbox, Log, TEXT( "PickLock: activation rejected by GAS" ) );
+        if( bShowOnScreen )
+            ShowPickLockMessage( FString::Printf( TEXT( "PickLock: activation rejected by GAS " ) ), FColor::Yellow );
     }
     
     return bActivated;
@@ -178,6 +239,7 @@ bool URPGPickLockAbility::RunAttempt( FGameplayAbilitySpecHandle Handle, const F
     const TArray<AActor*> Actors = UAbilitySystemBlueprintLibrary::GetActorsFromTargetData( Event->TargetData, 0 );
     ARPGLock* Target = Actors.Num() == 1 ? Cast<ARPGLock>( Actors[0] ) : nullptr;
     
+    const bool bShowOnScreen = Performer->IsPlayerControlled() && Performer->IsLocallyControlled();
     const FString Context = FString::Printf( TEXT( "Pawn = %s, Target = %s"), *GetNameSafe( Performer ), 
         *GetNameSafe( Target ) );
     const auto* Skill = Cast<URPGSkillDefinition>( GetSourceObject( Handle, &ActorInfo ) );
@@ -196,6 +258,8 @@ bool URPGPickLockAbility::RunAttempt( FGameplayAbilitySpecHandle Handle, const F
     if( !CommitAbility( Handle, &ActorInfo, ActivationInfo, nullptr ) )
     {
         UE_LOG( LogRPGMechanicsSandbox, Log, TEXT( "PickLock Commit rejected: %s" ), *Context );
+        if( bShowOnScreen )
+                ShowPickLockMessage( TEXT( "PickLock: Commit rejected" ), FColor::Yellow );
         return false;
     }
     
@@ -209,7 +273,6 @@ bool URPGPickLockAbility::RunAttempt( FGameplayAbilitySpecHandle Handle, const F
         ActorInfo.OwnerActor.Get() != Performer || ActorInfo.AvatarActor.Get() != Performer )
     {
         UE_LOG( LogRPGMechanicsSandbox, Error, TEXT( "PickLock ActorInfo changed after Commit: %s" ), *Context );
-
         return false;
     }
     
@@ -226,14 +289,7 @@ bool URPGPickLockAbility::RunAttempt( FGameplayAbilitySpecHandle Handle, const F
         return false;
     }
     
-    const auto& Outcome = Result.GetValue();
-    const auto& State = Outcome.StateAfter;
-    
-    UE_LOG( LogRPGMechanicsSandbox, Log,
-    TEXT( "PickLock outcome: %s, d20=%d, Total=%d, DC=%d, ""Applied=%d, Progress=%d/%d" ),
-    *Context, Outcome.CheckResult.NaturalRoll, Outcome.CheckResult.TotalResult, Outcome.CheckResult.DifficultyClass,
-    Outcome.GetAppliedSuccesses(), State.GetCurrentSuccesses(), State.GetRequiredSuccesses() );
-    
+    ReportPickLockOutcome( Context, Result.GetValue(), bShowOnScreen );
     return true;
 }// RunAttempt
 

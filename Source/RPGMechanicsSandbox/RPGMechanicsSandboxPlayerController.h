@@ -7,7 +7,6 @@
 class ARPGLock;
 class UInputAction;
 class UNiagaraSystem;
-class URPGSkillDefinition;
 class UInputMappingContext;
 class UPathFollowingComponent;
 
@@ -44,9 +43,6 @@ protected:
 	virtual void SetupInputComponent() override;
 	
 private:
-	
-	UPROPERTY( EditDefaultsOnly, Category = "RPG|Interaction" )
-	TObjectPtr<URPGSkillDefinition> ThieverySkillDefinition = nullptr;
 	
 	enum class EPointerInputMode : uint8
 	{

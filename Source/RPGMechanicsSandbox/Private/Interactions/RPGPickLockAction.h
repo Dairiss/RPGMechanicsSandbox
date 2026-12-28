@@ -27,9 +27,6 @@ public:
     static FRPGPickLockResult ResolveAndApply( const ARPGCharacterBase* Performer, ARPGLock* Target,
         const PF2e::FCheckRequest& Request, IRPGRandomSource* RandomSource = nullptr );
     
-    static FRPGPickLockResult Execute( const ARPGCharacterBase* Performer, ARPGLock* Target,
-        const URPGSkillDefinition* Thievery );
-    
 #if WITH_DEV_AUTOMATION_TESTS
     static FRPGPickLockResult Execute( const ARPGCharacterBase* Performer, ARPGLock* Target,
         const URPGSkillDefinition* Thievery, IRPGRandomSource& RandomSource );
