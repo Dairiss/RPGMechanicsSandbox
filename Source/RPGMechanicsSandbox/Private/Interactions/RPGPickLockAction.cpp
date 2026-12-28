@@ -96,6 +96,24 @@ namespace
         return MakeValue(  FRPGPickLockOutcome{ MoveTemp( CheckResult ), Previous, Award, 
             After.GetValue() } );
     }//ApplyPickLockResult
+    
+    TOptional<ERPGPickLockActionError> GetPickLockToolkitError( const ARPGCharacterBase& Performer )
+    {
+        using EState = ERPGThievesToolkitState;
+        using EError = ERPGPickLockActionError;
+
+        switch( Performer.GetThievesToolkitState() )
+        {
+            case EState::Ready:
+                return {};
+            case EState::Missing:
+                return EError::ToolkitMissing;
+            case EState::Broken:
+                return EError::ToolkitBroken;
+        }
+        
+        return EError::InvalidToolkitState;
+    }// GetPickLockToolkitError
 }
 
 
@@ -183,6 +201,10 @@ FRPGPickLockPrepareResult FRPGPickLockAction::Prepare( const ARPGCharacterBase* 
     if( !IsValid( Check ) )
         return MakeError( PickLockActionError( EAction::MissingCheckComponent ) );
     
+    if( const auto ToolkitError = GetPickLockToolkitError( *Performer );
+        ToolkitError.IsSet() )
+        return MakeError( PickLockActionError( ToolkitError.GetValue() ) );
+    
     auto Prepared = Check->PrepareSkillCheck( Thievery, Target->GetDifficultyClass() );
     if( Prepared.HasError() )
         return MakeError( PickLockPreparationError( Prepared.GetError() ) );
@@ -206,6 +228,10 @@ FRPGPickLockResult FRPGPickLockAction::ResolveAndApply( const ARPGCharacterBase*
     const auto* Check = Performer->GetCheckComponent();
     if( !IsValid( Check ) )
         return MakeError( PickLockActionError( EAction::MissingCheckComponent ) );
+    
+    if( const auto ToolkitError = GetPickLockToolkitError( *Performer );
+        ToolkitError.IsSet() )
+        return MakeError( PickLockActionError( ToolkitError.GetValue() ) );
     
     auto Resolved = RandomSource ? Check->ResolvePreparedCheck( Request, *RandomSource ) :
                                                      Check->ResolvePreparedCheck( Request ); 

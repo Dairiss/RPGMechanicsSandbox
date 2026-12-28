@@ -6,8 +6,8 @@
 #include "Misc/AutomationTest.h"
 #include "Tests/AutomationCommon.h"
 
-#include "Data/RPGThievesToolkitTypes.h"
 #include "Tests/Helpers/RPGTestCharacter.h"
+#include "Data/Equipment/RPGThievesToolkitTypes.h"
 
 namespace
 {

@@ -18,6 +18,12 @@ const TCHAR* LexToString( const ERPGPickLockActionError Error )
             return TEXT( "ProgressApplicationFailed" );
         case DifficultyClassChanged:
             return TEXT( "DifficultyClassChanged" );
+        case ToolkitMissing:
+            return TEXT( "ToolkitMissing" );
+        case ToolkitBroken:
+            return TEXT( "ToolkitBroken" );
+        case InvalidToolkitState:
+            return TEXT( "InvalidToolkitState" );
     }
     return TEXT( "UnknownPickLockActionError" );
 }// LexToString

@@ -29,7 +29,10 @@ enum class ERPGPickLockActionError : uint8
     MissingCheckComponent,
     InvalidDegree,
     ProgressApplicationFailed,
-    DifficultyClassChanged
+    DifficultyClassChanged,
+    ToolkitMissing,
+    ToolkitBroken,
+    InvalidToolkitState
 };
 
 struct FRPGPickLockOutcome

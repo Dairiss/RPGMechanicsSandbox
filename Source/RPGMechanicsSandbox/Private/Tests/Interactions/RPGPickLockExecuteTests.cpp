@@ -497,4 +497,60 @@ bool FRPGPickLockRevalidateTest::RunTest( const FString& Parameters )
     return true;
 }// FRPGPickLockRevalidateTest::RunTest
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+    FRPGPickLockToolkitAccessTest, "RPGMechanicsSandbox.Interactions.PickLock.Phases.ToolkitAccess",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter )
+
+bool FRPGPickLockToolkitAccessTest::RunTest( const FString& Parameters )
+{
+    using EAction = ERPGPickLockActionError;
+    using FAction = FRPGPickLockAction;
+    FRPGPickLockExecuteFixture Fixture;
+    if( !Fixture.Initialize( *this ) )
+        return false;
+
+    auto* Performer = Fixture.Scene.Performer;
+    auto* Lock = Fixture.Scene.Lock;
+
+    for( const EAction Expected : { EAction::ToolkitMissing, EAction::ToolkitBroken } )
+    {
+        const bool bMissing = Expected == EAction::ToolkitMissing;
+        const FString Label = bMissing ? TEXT( "Missing" ) : TEXT( "Broken" );
+        const auto Prepared = FAction::Prepare( Performer, Lock, Fixture.Skill );
+        if( !TestTrue( Label + TEXT( " - prepare while ready" ), Prepared.HasValue() ) )
+            return false;
+
+        const bool bChanged = bMissing ? Performer->TryRemoveThievesToolkit() :
+            Performer->TryBreakThievesToolkit();
+        if( !TestTrue( Label + TEXT( " - change after prepare" ), bChanged ) )
+            return false;
+
+        FFixedCheckRandomSource Source( 13 );
+        ExpectPickLockError( *this, Label + TEXT( " - resolve" ),
+            FAction::ResolveAndApply( Performer, Lock, Prepared.GetValue(), &Source ), Expected );
+        TestEqual( Label + TEXT( " - no roll after change" ), Source.GetCallCount(), 0 );
+
+        // Проверяем именно Prepare. Проверка только через Execute могла бы пройти
+        // за счёт повторной проверки в ResolveAndApply
+        const auto Denied = FAction::Prepare( Performer, Lock, Fixture.Skill );
+        if( !TestTrue( Label + TEXT( " - prepare denied" ), Denied.HasError() ) )
+            return false;
+
+        const auto* Reason = Denied.GetError().TryGet<EAction>();
+        if( !TestTrue( Label + TEXT( " - exact reason" ), Reason && *Reason == Expected ) )
+            return false;
+
+        Fixture.VerifyState( *this, 0, false );
+        if( !TestTrue( Label + TEXT( " - replace" ), Performer->TryReplaceThievesToolkit() ) )
+            return false;
+    }
+
+    const auto Fresh = Fixture.Attempt( *this, 13, 1 );
+    if( !TestTrue( TEXT( "New attempt after replacement" ), Fresh.HasValue() ) )
+        return false;
+
+    Fixture.VerifyState( *this, 1, false );
+    return true;
+}// FRPGPickLockToolkitAccessTest::RunTest
+
 #endif // WITH_DEV_AUTOMATION_TESTS

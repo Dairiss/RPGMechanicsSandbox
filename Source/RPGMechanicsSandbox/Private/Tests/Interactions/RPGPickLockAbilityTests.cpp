@@ -71,7 +71,8 @@ namespace
         Cancel, 
         Unlock, 
         ChangeOwner, 
-        Reenter
+        Reenter,
+        RemoveToolkit
     };
 
     struct FPickLockExpected
@@ -134,6 +135,8 @@ namespace
                 case ECommitProbe::Reenter:
                     bNestedAccepted = URPGPickLockAbility::TryActivateForLock( *Scene.Performer, *Scene.Lock );
                     break;
+                case ECommitProbe::RemoveToolkit:
+                    Scene.Performer->TryRemoveThievesToolkit();
                 default:
                     break;
             }
@@ -454,5 +457,34 @@ bool FRPGPickLockAbilityMissingEventTest::RunTest( const FString& Parameters )
     TestFalse( TEXT( "Instance released" ), Fixture.Instance->IsActive() );
     return Fixture.Attempt( *this, 13, { 1, 1, 1, false, 1 } );
 }// FRPGPickLockAbilityMissingEventTest::RunTest
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+    FRPGPickLockAbilityToolkitTest, "RPGMechanicsSandbox.Interactions.PickLock.Ability.Toolkit",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter )
+
+bool FRPGPickLockAbilityToolkitTest::RunTest( const FString& Parameters )
+{
+    using EState = ERPGThievesToolkitState;
+    FRPGPickLockAbilityFixture Fixture;
+    if( !Fixture.Initialize( *this ) )
+        return false;
+
+    auto* Performer = Fixture.Scene.Performer;
+    if( !TestTrue( TEXT( "Break before activation" ), Performer->TryBreakThievesToolkit() ) ||
+        !Fixture.Attempt( *this, 13, { 0, 0, 0, true, 0 } ) ||
+        !TestTrue( TEXT( "Still broken" ), Performer->GetThievesToolkitState() == EState::Broken ) ||
+        !TestTrue( TEXT( "Replace broken" ), Performer->TryReplaceThievesToolkit() ) )
+        return false;
+
+    // Commit состоялся, но перед броском набор пропал.
+    if( !Fixture.Attempt( *this, 13, { 1, 1, 0, true, 0 }, ECommitProbe::RemoveToolkit ) ||
+        !TestTrue( TEXT( "Removed at commit" ), Performer->GetThievesToolkitState() == EState::Missing ) )
+        return false;
+
+    // Новая команда без набора должна остановиться раньше, уже в Prepare.
+    return Fixture.Attempt( *this, 13, { 0, 0, 0, true, 0 } ) &&
+        TestTrue( TEXT( "Supply replacement" ), Performer->TryReplaceThievesToolkit() ) &&
+        Fixture.Attempt( *this, 13, { 1, 1, 1, false, 1 } );
+}// FRPGPickLockAbilityToolkitTest::RunTest
 
 #endif // WITH_DEV_AUTOMATION_TESTS

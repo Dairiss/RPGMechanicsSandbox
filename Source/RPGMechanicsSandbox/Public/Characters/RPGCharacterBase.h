@@ -4,7 +4,7 @@
 #include "AbilitySystemInterface.h"
 #include "GameFramework/Character.h"
 
-#include "Data/RPGThievesToolkitTypes.h"
+#include "Data/Equipment/RPGThievesToolkitTypes.h"
 
 #include "RPGCharacterBase.generated.h"
 

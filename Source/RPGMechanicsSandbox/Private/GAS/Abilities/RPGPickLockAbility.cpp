@@ -95,8 +95,10 @@ namespace
         }
         else if( const auto* Action = Error.TryGet<ERPGPickLockActionError>() )
         {
+            using EAction = ERPGPickLockActionError;
             Reason = LexToString( *Action );
-            bRejected = *Action == ERPGPickLockActionError::InsufficientProficiency;
+            bRejected = *Action == ERPGPickLockActionError::InsufficientProficiency || 
+                *Action == EAction::ToolkitBroken || *Action == EAction::ToolkitMissing;
         }
         else if( const auto* SkillError = Error.TryGet<FRPGSkillCheckError>() )
             Reason = LexToString( *SkillError );
