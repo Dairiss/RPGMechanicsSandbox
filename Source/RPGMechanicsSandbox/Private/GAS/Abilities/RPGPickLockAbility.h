@@ -1,6 +1,7 @@
 ﻿#pragma once
 
 #include "Abilities/GameplayAbility.h"
+#include "Data/Equipment/RPGThievesToolkitTypes.h"
 #include "RPGPickLockAbility.generated.h"
 
 class ARPGLock;

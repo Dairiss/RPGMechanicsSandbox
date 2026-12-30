@@ -68,9 +68,11 @@ namespace
         return {};
     }// GetPickLockSuccesses
     
-    FRPGPickLockResult ApplyPickLockResult( ARPGLock* Target, PF2e::FCheckResult CheckResult )
+    FRPGPickLockResult ApplyPickLockResult( ARPGCharacterBase* Performer,  ARPGLock* Target, PF2e::FCheckResult CheckResult )
     {
         using EAction = ERPGPickLockActionError;
+        using EState = ERPGThievesToolkitState;
+        const auto FinalDegree = CheckResult.DegreeOfSuccess.FinalDegree;
         const auto Successes = GetPickLockSuccesses( CheckResult.DegreeOfSuccess.FinalDegree );
         if( !Successes.IsSet() )
             return MakeError( PickLockActionError( EAction::InvalidDegree ) );
@@ -83,18 +85,36 @@ namespace
         if( !Target->CanBePicked() || !Before || Before->IsUnlocked() )
             return MakeError( PickLockActionError( EAction::ProgressApplicationFailed ) );
         
+        if( !IsValid( Performer ) || Performer->IsActorBeingDestroyed() )
+            return MakeError( PickLockActionError( EAction::ToolkitApplicationFailed ) );
+        
+        const EState ToolkitBefore = Performer->GetThievesToolkitState();
+        if( ToolkitBefore != EState::Ready )
+            return MakeError( PickLockActionError( EAction::ToolkitApplicationFailed ) );
+        
         const int32 Previous = Before->GetCurrentSuccesses();
         const int32 Award = Successes.GetValue();
+        FRPGLockState StateAfter = *Before;
+        EState ToolkitAfter = ToolkitBefore;
         
-        // При 0 ничего не должно изменяться
-        const TOptional<FRPGLockState> After = Award == 0 ? TOptional<FRPGLockState>{ *Before } :
-                                                            Target->TryAddSuccessesAndGetState( Award );
-        
-        if( !After.IsSet() )
-            return MakeError( PickLockActionError( EAction::ProgressApplicationFailed ) );
+        if( FinalDegree == PF2e::EDegreeOfSuccess::CriticalFailure )
+        {
+            if( !Performer->TryBreakThievesToolkit() )
+                return MakeError( PickLockActionError( EAction::ToolkitApplicationFailed ) );
+            
+            ToolkitAfter = EState::Broken;
+        }
+        else if( Award > 0 )
+        {
+            const auto Applied = Target->TryAddSuccessesAndGetState( Award );
+            if( !Applied.IsSet() )
+                return MakeError( PickLockActionError( EAction::ProgressApplicationFailed ) );
+            
+            StateAfter = Applied.GetValue();
+        }
         
         return MakeValue(  FRPGPickLockOutcome{ MoveTemp( CheckResult ), Previous, Award, 
-            After.GetValue() } );
+            StateAfter, ToolkitBefore, ToolkitAfter } );
     }//ApplyPickLockResult
     
     TOptional<ERPGPickLockActionError> GetPickLockToolkitError( const ARPGCharacterBase& Performer )
@@ -212,7 +232,7 @@ FRPGPickLockPrepareResult FRPGPickLockAction::Prepare( const ARPGCharacterBase* 
     return MakeValue( Prepared.StealValue() );
 }// Prepare
 
-FRPGPickLockResult FRPGPickLockAction::ResolveAndApply( const ARPGCharacterBase* Performer, ARPGLock* Target,
+FRPGPickLockResult FRPGPickLockAction::ResolveAndApply( ARPGCharacterBase* Performer, ARPGLock* Target,
     const PF2e::FCheckRequest& Request, IRPGRandomSource* RandomSource )
 {
     using EAction = ERPGPickLockActionError;
@@ -239,12 +259,12 @@ FRPGPickLockResult FRPGPickLockAction::ResolveAndApply( const ARPGCharacterBase*
     if( Resolved.HasError() )
         return MakeError( PickLockCheckError( Resolved.GetError() ) );
     
-    return ApplyPickLockResult( Target, Resolved.StealValue() );
+    return ApplyPickLockResult( Performer, Target, Resolved.StealValue() );
 }// ResolveAndApply
 
 #if WITH_DEV_AUTOMATION_TESTS
 
-FRPGPickLockResult FRPGPickLockAction::Execute( const ARPGCharacterBase* Performer, ARPGLock* Target,
+FRPGPickLockResult FRPGPickLockAction::Execute( ARPGCharacterBase* Performer, ARPGLock* Target,
     const URPGSkillDefinition* Thievery, IRPGRandomSource& RandomSource )
 {
     const auto Prepared = Prepare( Performer, Target, Thievery );

@@ -24,11 +24,11 @@ public:
     
     // Request должен быть предварительно подготовлен для переданных Performer и Target
     // Повторный вызов может привести к новому броску и применению результата
-    static FRPGPickLockResult ResolveAndApply( const ARPGCharacterBase* Performer, ARPGLock* Target,
+    static FRPGPickLockResult ResolveAndApply( ARPGCharacterBase* Performer, ARPGLock* Target,
         const PF2e::FCheckRequest& Request, IRPGRandomSource* RandomSource = nullptr );
     
 #if WITH_DEV_AUTOMATION_TESTS
-    static FRPGPickLockResult Execute( const ARPGCharacterBase* Performer, ARPGLock* Target,
+    static FRPGPickLockResult Execute( ARPGCharacterBase* Performer, ARPGLock* Target,
         const URPGSkillDefinition* Thievery, IRPGRandomSource& RandomSource );
     
 #endif

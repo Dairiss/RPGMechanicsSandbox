@@ -24,6 +24,8 @@ const TCHAR* LexToString( const ERPGPickLockActionError Error )
             return TEXT( "ToolkitBroken" );
         case InvalidToolkitState:
             return TEXT( "InvalidToolkitState" );
+        case ToolkitApplicationFailed:
+            return TEXT( "ToolkitApplicationFailed" );
     }
     return TEXT( "UnknownPickLockActionError" );
 }// LexToString

@@ -21,6 +21,7 @@
 
 #include "Data/RPGCharacterStatsData.h"
 #include "Data/Skills/RPGSkillDefinition.h"
+#include "Data/Equipment/RPGThievesToolkitTypes.h"
 
 #include "Random/IRPGRandomSource.h"
 
@@ -137,6 +138,7 @@ namespace
                     break;
                 case ECommitProbe::RemoveToolkit:
                     Scene.Performer->TryRemoveThievesToolkit();
+                    break;
                 default:
                     break;
             }
@@ -307,9 +309,16 @@ bool FRPGPickLockAbilityLifecycleTest::RunTest( const FString& Parameters )
         return false;
     
     FRPGLockTestAccess::SetPickable( *Fixture.Scene.Lock, true );
-
-    return Fixture.Attempt( *this, 1,  { 1, 1, 1, false, 0 } ) &&
+    
+    using EState = ERPGThievesToolkitState;
+    auto* Performer = Fixture.Scene.Performer;
+    return Fixture.Attempt( *this, 1, { 1, 1, 1, false, 0 } ) &&
+        TestTrue( TEXT( "Broken after critical failure" ), Performer->GetThievesToolkitState() == EState::Broken ) &&
+        Fixture.Attempt( *this, 13, { 0, 0, 0, true, 0 } ) &&
+        TestTrue( TEXT( "Replace after rejection" ), Performer->TryReplaceThievesToolkit() ) &&
         Fixture.Attempt( *this, 12, { 1, 1, 1, false, 0 } ) &&
+        TestTrue( TEXT( "Failure keeps toolkit ready" ),
+            Performer->GetThievesToolkitState() == EState::Ready ) &&
         Fixture.Attempt( *this, 13, { 1, 1, 1, false, 1 } ) &&
         Fixture.Attempt( *this, 13, { 1, 1, 1, false, 2 } ) &&
         Fixture.Attempt( *this, 13, { 0, 0, 0, true, 2 } ) &&

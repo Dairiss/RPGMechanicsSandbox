@@ -30,6 +30,29 @@ ARPGMechanicsSandboxPlayerController::ARPGMechanicsSandboxPlayerController()
 	DefaultMouseCursor = EMouseCursor::Default;
 }// ARPGMechanicsSandboxPlayerController
 
+void ARPGMechanicsSandboxPlayerController::RPGReplaceToolkit()
+{
+#if !UE_BUILD_SHIPPING
+	ARPGCharacterBase* Performer = Cast<ARPGCharacterBase>( GetPawn() );
+	if( !IsValid( Performer) || Performer->IsActorBeingDestroyed() )
+	{
+		UE_LOG( LogRPGMechanicsSandbox, Warning, TEXT( "Toolkit: invalid Pawn" )  );
+		return;
+	}
+	
+	if( !IsLocalController() || !Performer->HasAuthority() )
+	{
+		UE_LOG( LogRPGMechanicsSandbox, Warning, TEXT( "Toolkit: local authority required" ) );
+		return;
+	}
+	
+	const FString Name = GetNameSafe( Performer );
+	const bool bChanged = Performer->TryReplaceThievesToolkit();
+	UE_LOG( LogRPGMechanicsSandbox, Log, TEXT( "Toolkit: Pawn=%s, %s" ), *Name, 
+		bChanged ? TEXT( "replaced" ) : TEXT( "unchanged" ) );
+#endif
+}// PRGReplaceToolkit
+
 void ARPGMechanicsSandboxPlayerController::SetupInputComponent()
 {
 	Super::SetupInputComponent();

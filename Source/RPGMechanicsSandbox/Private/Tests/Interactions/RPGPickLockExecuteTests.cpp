@@ -18,6 +18,7 @@
 
 #include "Data/RPGCharacterStatsData.h"
 #include "Data/Skills/RPGSkillDefinition.h"
+#include "Data/Equipment/RPGThievesToolkitTypes.h"
 
 #include "Interactions/RPGLock.h"
 #include "Interactions/RPGPickLockAction.h"
@@ -112,6 +113,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 bool FRPGPickLockDegreesTest::RunTest( const FString& Parameters )
 {
     using EDegree = PF2e::EDegreeOfSuccess;
+    using EState = ERPGThievesToolkitState;
+    
     struct FCase
     {
         int32 Roll;
@@ -152,6 +155,12 @@ bool FRPGPickLockDegreesTest::RunTest( const FString& Parameters )
         TestEqual( Name + TEXT( "Snapshot" ), O.StateAfter.GetCurrentSuccesses(), Case.Applied );
         TestEqual( Name + TEXT( "Open" ), O.StateAfter.IsUnlocked(), Case.Applied == Case.Required );
         Fixture.VerifyState( *this, Case.Applied, Case.Applied == Case.Required );
+        
+        const EState ExpectedToolkit = Case.Final == EDegree::CriticalFailure ? EState::Broken : EState::Ready;
+        TestTrue( Name + TEXT( "Toolkit before" ), O.ToolkitBefore == EState::Ready );
+        TestTrue( Name + TEXT( "Toolkit after" ), O.ToolkitAfter == ExpectedToolkit );
+        TestTrue( Name + TEXT( "Live toolkit" ), 
+            Fixture.Scene.Performer->GetThievesToolkitState() == ExpectedToolkit );
     }
     
     return true;
@@ -163,6 +172,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 
 bool FRPGPickLockRetriesTest::RunTest( const FString& Parameters )
 {
+    using EState = ERPGThievesToolkitState;
+    
     FRPGPickLockExecuteFixture Fixture;
     if( !Fixture.Initialize( *this ) )
         return false;
@@ -172,14 +183,36 @@ bool FRPGPickLockRetriesTest::RunTest( const FString& Parameters )
         return false;
     Fixture.VerifyState( *this, 1, false );
 
-    for( int32 Roll : { 5, 1 } )
-    {
-        const auto Miss = Fixture.Attempt( *this, Roll, 1 );
-        if( !TestTrue( TEXT( "Failure is an outcome" ), Miss.HasValue() ) )
-            return false;
-        TestEqual( TEXT( "No progress" ), Miss.GetValue().GetAppliedSuccesses(), 0 );
-        Fixture.VerifyState( *this, 1, false );
-    }
+    auto* Performer = Fixture.Scene.Performer;
+    const auto Miss = Fixture.Attempt( *this, 5, 1 );
+    if( !TestTrue( TEXT( "Failure is an outcome" ), Miss.HasValue() ) )
+        return false;
+    
+    TestEqual( TEXT( "Failure delta" ), Miss.GetValue().GetAppliedSuccesses(), 0 );
+    TestTrue( TEXT( "Failure keeps toolkit" ), Performer->GetThievesToolkitState() == EState::Ready );
+    Fixture.VerifyState( *this, 1, false );
+
+    const auto CriticalFail = Fixture.Attempt( *this, 1, 1 );
+    if( !TestTrue( TEXT( "Critical failure is an outcome" ), CriticalFail.HasValue() ) )
+        return false;
+    
+    const auto& Old = CriticalFail.GetValue();
+    TestEqual( TEXT( "Critical failure delta" ), Old.GetAppliedSuccesses(), 0 );
+    TestTrue( TEXT( "Toolkit broke" ), Performer->GetThievesToolkitState() == EState::Broken );
+    Fixture.VerifyState( *this, 1, false );
+
+    ExpectPickLockError( *this, TEXT( "Blocked with broken toolkit" ),
+        Fixture.Attempt( *this, 20, 0 ), ERPGPickLockActionError::ToolkitBroken );
+    Fixture.VerifyState( *this, 1, false );
+
+    if( !TestTrue( TEXT( "Replace" ), Performer->TryReplaceThievesToolkit() ) )
+        return false;
+    
+    TestTrue( TEXT( "Now ready" ), Performer->GetThievesToolkitState() == EState::Ready );
+    TestTrue( TEXT( "Old outcome retained" ),
+        Old.ToolkitBefore == EState::Ready && Old.ToolkitAfter == EState::Broken );
+    TestEqual( TEXT( "Old lock progress" ), Old.StateAfter.GetCurrentSuccesses(), 1 );
+    Fixture.VerifyState( *this, 1, false );
 
     const auto Final = Fixture.Attempt( *this, 20, 1 );
     if( !TestTrue( TEXT( "Critical success" ), Final.HasValue() ) )
@@ -292,6 +325,9 @@ bool FRPGPickLockResolutionErrorsTest::RunTest( const FString& Parameters )
     ExpectPickLockCheckError( *this, TEXT( "Overflow after roll" ), 
     Fixture.Attempt( *this, 13, 1 ), PF2e::ECheckResolveError::TotalOutOfRange );
     Fixture.VerifyState( *this, 0, false );
+    
+    TestTrue( TEXT( "Resolve errors keep toolkit ready" ),
+        Fixture.Scene.Performer->GetThievesToolkitState() == ERPGThievesToolkitState::Ready );
     
     return true;
 }// FRPGPickLockResolutionErrorsTest::RunTest
@@ -552,5 +588,109 @@ bool FRPGPickLockToolkitAccessTest::RunTest( const FString& Parameters )
     Fixture.VerifyState( *this, 1, false );
     return true;
 }// FRPGPickLockToolkitAccessTest::RunTest
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+    FRPGPickLockToolkitFinalDegreeTest,
+    "RPGMechanicsSandbox.Interactions.PickLock.Execute.ToolkitFinalDegree",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter )
+
+bool FRPGPickLockToolkitFinalDegreeTest::RunTest( const FString& Parameters )
+{
+    using EDegree = PF2e::EDegreeOfSuccess;
+    using EState = ERPGThievesToolkitState;
+    struct FCase
+    {
+        int32 Roll;
+        int32 Dexterity;
+        int32 Total;
+        EDegree Base;
+        EDegree Final;
+        EState Expected;
+    };
+
+    const FCase Cases[] = {
+        { 1, 7, 11, EDegree::Failure, EDegree::CriticalFailure, EState::Broken },
+        { 20, -13, 10, EDegree::CriticalFailure, EDegree::Failure, EState::Ready }
+    };
+
+    for( const FCase& Case : Cases )
+    {
+        FRPGPickLockExecuteFixture Fixture;
+        if( !Fixture.Initialize( *this ) )
+            return false;
+
+        Fixture.Data.AttributeModifiers.Dexterity = Case.Dexterity;
+        if( !Fixture.ApplyStats( *this ) )
+            return false;
+
+        const FString Label = FString::Printf( TEXT( "d20=%d " ), Case.Roll );
+        const auto Result = Fixture.Attempt( *this, Case.Roll, 1 );
+        if( !TestTrue( Label + TEXT( "Outcome" ), Result.HasValue() ) )
+            return false;
+
+        const auto& O = Result.GetValue();
+        TestEqual( Label + TEXT( "Total" ), O.CheckResult.TotalResult, Case.Total );
+        TestEqual( Label + TEXT( "Base" ), O.CheckResult.DegreeOfSuccess.BaseDegree, Case.Base );
+        TestEqual( Label + TEXT( "Final" ), O.CheckResult.DegreeOfSuccess.FinalDegree, Case.Final );
+        TestTrue( Label + TEXT( "Snapshot" ),
+            O.ToolkitBefore == EState::Ready && O.ToolkitAfter == Case.Expected );
+        TestTrue( Label + TEXT( "Performer" ),
+            Fixture.Scene.Performer->GetThievesToolkitState() == Case.Expected );
+        Fixture.VerifyState( *this, 0, false );
+    }
+
+    return true;
+}// FRPGPickLockToolkitFinalDegreeTest::RunTest
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+    FRPGPickLockToolkitDuringRollTest,
+    "RPGMechanicsSandbox.Interactions.PickLock.Execute.ToolkitDuringRoll",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::ProductFilter )
+
+bool FRPGPickLockToolkitDuringRollTest::RunTest( const FString& Parameters )
+{
+    using EAction = ERPGPickLockActionError;
+    using EState = ERPGThievesToolkitState;
+    struct FChangeDuringRoll final : IRPGRandomSource
+    {
+        FRPGPickLockExecuteFixture& Fixture;
+        bool bOpen;
+        bool bChanged = false;
+        int32 Calls = 0;
+
+        FChangeDuringRoll( FRPGPickLockExecuteFixture& InFixture, bool bInOpen )
+            : Fixture( InFixture ), bOpen( bInOpen ) {}
+
+        virtual TOptional<int32> GenerateInt( int32 Min, int32 Max ) override
+        {
+            ++Calls;
+            bChanged = bOpen ? Fixture.Scene.Lock->Unlock() :
+                Fixture.Scene.Performer->TryRemoveThievesToolkit();
+            return bOpen ? 1 : 13;
+        }
+    };
+
+    for( bool bOpen : { true, false } )
+    {
+        FRPGPickLockExecuteFixture Fixture;
+        if( !Fixture.Initialize( *this ) )
+            return false;
+
+        const FString Label = bOpen ? TEXT( "External unlock" ) : TEXT( "External removal" );
+        FChangeDuringRoll Random( Fixture, bOpen );
+        const auto Result = FRPGPickLockAction::Execute( Fixture.Scene.Performer,
+            Fixture.Scene.Lock, Fixture.Skill, Random );
+        TestTrue( Label + TEXT( " performed" ), Random.bChanged );
+        TestEqual( Label + TEXT( " one roll" ), Random.Calls, 1 );
+        ExpectPickLockError( *this, Label, Result,
+            bOpen ? EAction::ProgressApplicationFailed : EAction::ToolkitApplicationFailed );
+        Fixture.VerifyState( *this, 0, bOpen );
+        TestTrue( Label + TEXT( " no additional effect" ),
+            Fixture.Scene.Performer->GetThievesToolkitState() ==
+                ( bOpen ? EState::Ready : EState::Missing ) );
+    }
+
+    return true;
+}// FRPGPickLockToolkitDuringRollTest::RunTest
 
 #endif // WITH_DEV_AUTOMATION_TESTS

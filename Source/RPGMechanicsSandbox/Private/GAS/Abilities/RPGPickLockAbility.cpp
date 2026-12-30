@@ -48,6 +48,21 @@ namespace
         return TEXT( "UnknownDegree" );
     }// PickLockDegreeName
     
+    const TCHAR* PickLockToolkitName( ERPGThievesToolkitState State )
+    {
+        using EState = ERPGThievesToolkitState;
+        switch( State )
+        {
+            case EState::Missing:
+                return TEXT( "Missing" );
+            case EState::Ready:
+                return TEXT( "Ready" );
+            case EState::Broken:
+                return TEXT( "Broken" );
+        }
+        return TEXT( "Invalid" );
+    }// PickLockToolkitName
+    
     // TODO: заменить при переходе к UMG
     void ShowPickLockMessage( const FString& Message, FColor Color )
     {
@@ -61,22 +76,24 @@ namespace
         const auto& Roll = Outcome.CheckResult;
         const auto& State = Outcome.StateAfter;
         const TCHAR* Final = PickLockDegreeName( Roll.DegreeOfSuccess.FinalDegree );
+        const TCHAR* ToolkitBefore = PickLockToolkitName( Outcome.ToolkitBefore );
+        const TCHAR* ToolkitAfter = PickLockToolkitName( Outcome.ToolkitAfter );
         
         UE_LOG( LogRPGMechanicsSandbox, Log,
             TEXT( "PickLock outcome: %s, d20=%d DEX=%d Prof=%d Mods=%d Total=%d DC=%d Base=%s Final=%s "
-                  "Award=%d Applied=%d Progress=%d->%d/%d Unlocked=%d" ),
+                  "Award=%d Applied=%d Progress=%d->%d/%d Unlocked=%d Toolkit=%s->%s" ),
             *Context, Roll.NaturalRoll, Roll.AttributeModifier, Roll.ProficiencyBonus,
             Roll.ModifierResolution.TotalModifier, Roll.TotalResult, Roll.DifficultyClass,
             PickLockDegreeName( Roll.DegreeOfSuccess.BaseDegree ), Final, Outcome.SuccessesToAdd,
             Outcome.GetAppliedSuccesses(), Outcome.PreviousSuccesses, State.GetCurrentSuccesses(),
-            State.GetRequiredSuccesses(), int32( State.IsUnlocked() ) );
+            State.GetRequiredSuccesses(), int32( State.IsUnlocked() ), ToolkitBefore, ToolkitAfter );
         
         if( !bShowOnScreen )
             return;
         
-        const FString Message =FString::Printf( TEXT( "%s | d20 %d | %d vs DC %d | %d/%d%s" ),
+        const FString Message =FString::Printf( TEXT( "%s | d20 %d | %d vs DC %d | %d/%d%s | Toolkit %s" ),
             Final, Roll.NaturalRoll, Roll.TotalResult, Roll.DifficultyClass, State.GetCurrentSuccesses(),
-            State.GetRequiredSuccesses(), State.IsUnlocked() ? TEXT( " | OPEN" ) : TEXT( "" ) );
+            State.GetRequiredSuccesses(), State.IsUnlocked() ? TEXT( " | OPEN" ) : TEXT( "" ), ToolkitAfter );
         ShowPickLockMessage( Message, Outcome.GetAppliedSuccesses() > 0 ? FColor::Green : FColor::Yellow ); 
     }// ReportPickLockOutcome
     
@@ -117,7 +134,6 @@ namespace
         if( bShowOnScreen )
             ShowPickLockMessage( Reason, bRejected ? FColor::Yellow : FColor::Red );
     }// LogPickLockAttemptError
-    
     
 }
 

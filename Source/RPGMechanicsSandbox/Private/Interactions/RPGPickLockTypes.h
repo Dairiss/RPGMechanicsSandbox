@@ -2,7 +2,9 @@
 
 #include "Components/RPGCheckTypes.h"
 #include "Interactions/RPGLockState.h"
+#include "Data/Equipment/RPGThievesToolkitTypes.h"
 #include "Rulesets/PF2e/Checks/CheckResolverTypes.h"
+
 
 enum class ERPGPickLockAccessResult : uint8
 {
@@ -32,7 +34,8 @@ enum class ERPGPickLockActionError : uint8
     DifficultyClassChanged,
     ToolkitMissing,
     ToolkitBroken,
-    InvalidToolkitState
+    InvalidToolkitState,
+    ToolkitApplicationFailed
 };
 
 struct FRPGPickLockOutcome
@@ -42,6 +45,8 @@ struct FRPGPickLockOutcome
     int32 SuccessesToAdd;
     
     FRPGLockState StateAfter; // копия до изменения в Blueprints
+    ERPGThievesToolkitState ToolkitBefore;
+    ERPGThievesToolkitState ToolkitAfter;
     
     int32 GetAppliedSuccesses() const
     {

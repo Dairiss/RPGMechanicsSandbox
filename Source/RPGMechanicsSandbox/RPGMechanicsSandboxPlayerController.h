@@ -38,6 +38,9 @@ protected:
 
 public:
 	ARPGMechanicsSandboxPlayerController();
+	
+	UFUNCTION( Exec )
+	void RPGReplaceToolkit();
 
 protected:
 	virtual void SetupInputComponent() override;
