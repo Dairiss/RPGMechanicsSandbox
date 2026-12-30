@@ -1,5 +1,7 @@
 ﻿#pragma once
 
+#include "Misc/Optional.h"
+
 #include "Components/RPGCheckTypes.h"
 #include "Interactions/RPGLockState.h"
 #include "Data/Equipment/RPGThievesToolkitTypes.h"
@@ -38,6 +40,18 @@ enum class ERPGPickLockActionError : uint8
     ToolkitApplicationFailed
 };
 
+// Причины штатного отказа, которые можно сообщить игроку
+enum class ERPGPickLockRejection : uint8
+{
+    AlreadyUnlocked,
+    NotPickable,
+    TooFar,
+    Obstructed,
+    InsufficientProficiency,
+    ToolkitMissing,
+    ToolkitBroken
+};
+
 struct FRPGPickLockOutcome
 {
     PF2e::FCheckResult CheckResult;
@@ -56,6 +70,8 @@ struct FRPGPickLockOutcome
 
 using FRPGPickLockError = TVariant<ERPGPickLockAccessResult, ERPGPickLockActionError, FRPGSkillCheckError>;
 using FRPGPickLockResult = TValueOrError<FRPGPickLockOutcome, FRPGPickLockError>;
+
+TOptional<ERPGPickLockRejection> GetPickLockRejection( const FRPGPickLockError& Error );
 
 const TCHAR* LexToString( ERPGPickLockActionError Error );
 const TCHAR* LexToString( ERPGPickLockAccessResult Result );

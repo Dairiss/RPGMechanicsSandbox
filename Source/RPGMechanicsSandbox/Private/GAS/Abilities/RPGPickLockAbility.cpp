@@ -100,23 +100,13 @@ namespace
     void LogPickLockAttemptError( const TCHAR* Phase, const FString& Context, const FRPGPickLockError& Error, 
         bool bShowOnScreen )
     {
-        using EAccess = ERPGPickLockAccessResult;
         FString Reason;
-        bool bRejected = false;
+        const bool bRejected = GetPickLockRejection( Error ).IsSet();
         
-        if( const auto* Access = Error.TryGet<EAccess>() )
-        {
+        if( const auto* Access = Error.TryGet<ERPGPickLockAccessResult>() )
             Reason = LexToString( *Access );
-            bRejected = *Access == EAccess::AlreadyUnlocked || *Access == EAccess::NotPickable || 
-                *Access == EAccess::TooFar || *Access == EAccess::Obstructed;
-        }
         else if( const auto* Action = Error.TryGet<ERPGPickLockActionError>() )
-        {
-            using EAction = ERPGPickLockActionError;
             Reason = LexToString( *Action );
-            bRejected = *Action == ERPGPickLockActionError::InsufficientProficiency || 
-                *Action == EAction::ToolkitBroken || *Action == EAction::ToolkitMissing;
-        }
         else if( const auto* SkillError = Error.TryGet<FRPGSkillCheckError>() )
             Reason = LexToString( *SkillError );
         else

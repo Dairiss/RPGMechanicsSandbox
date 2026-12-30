@@ -30,6 +30,47 @@ const TCHAR* LexToString( const ERPGPickLockActionError Error )
     return TEXT( "UnknownPickLockActionError" );
 }// LexToString
 
+
+TOptional<ERPGPickLockRejection> GetPickLockRejection( const FRPGPickLockError& Error )
+{
+    using EAccess = ERPGPickLockAccessResult;
+    using EAction = ERPGPickLockActionError;
+    using EReason = ERPGPickLockRejection;
+    if( const auto* Access = Error.TryGet<EAccess>() )
+    {
+        switch( *Access )
+        {
+            case EAccess::AlreadyUnlocked:
+                return EReason::AlreadyUnlocked;
+            case EAccess::NotPickable:
+                return EReason::NotPickable;
+            case EAccess::TooFar:
+                return EReason::TooFar;
+            case EAccess::Obstructed:
+                return EReason::Obstructed;
+            default:
+                return {};
+        }
+    }
+    
+    if( const auto* Action = Error.TryGet<EAction>() )
+    {
+        switch( *Action )
+        {
+            case EAction::InsufficientProficiency:
+                return EReason::InsufficientProficiency;
+            case EAction::ToolkitMissing:
+                return EReason::ToolkitMissing;
+            case EAction::ToolkitBroken:
+                return EReason::ToolkitBroken;
+            default:
+                return {};
+        }
+    }
+    
+    return {};
+}// GetPickLockRejection
+
 const TCHAR* LexToString( const ERPGPickLockAccessResult Result )
 {
     switch( Result )
