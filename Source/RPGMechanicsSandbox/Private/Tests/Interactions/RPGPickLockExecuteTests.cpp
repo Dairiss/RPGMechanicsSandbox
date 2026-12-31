@@ -516,7 +516,7 @@ bool FRPGPickLockRevalidateTest::RunTest( const FString& Parameters )
 
     FFixedCheckRandomSource Source( 13 );
     auto Mismatched = Prepared.GetValue();
-    Mismatched.DifficultyClass = 25;
+    Mismatched.Request.DifficultyClass = 25;
     ExpectPickLockError( *this, TEXT( "DC mismatch" ),
         FAction::ResolveAndApply( Fixture.Scene.Performer, Fixture.Scene.Lock, Mismatched, &Source ),
         ERPGPickLockActionError::DifficultyClassChanged );

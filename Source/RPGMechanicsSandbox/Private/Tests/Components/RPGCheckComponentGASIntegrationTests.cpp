@@ -96,19 +96,27 @@ bool FRPGCheckComponentGASIntegrationTest::RunTest(
     const auto* Athletics = CreateSkill( RPGTags::Proficiency_Skill_Athletics,
         RPGTags::Check_Skill_Athletics, ERPGAttribute::Strength );
     
-    const auto ApplyEffect = [ASC]( const FName RuleId, const EType Type, const int32 Value, 
-        const FGameplayTagQuery& Query )
+    const auto ApplyEffect = [ASC]( const FName RuleId, const EType Type, const int32 Value, const FGameplayTagQuery& Query,
+    const FText& DisplayName = FText::GetEmpty() )
     {
         using FFactory = FRPGTestGameplayEffectFactory;
-        auto* Effect = FFactory::CreateEffect( { FFactory::CreateRule( RuleId, Type, Value, Query ) } );
+        auto Rule = FFactory::CreateRule( RuleId, Type, Value, Query );
+        Rule.SourceDisplayName = DisplayName;
+        auto* Effect = FFactory::CreateEffect( { Rule } );
 
         return FFactory::ApplyEffect( *ASC, Effect );
     };
     
-    const auto VerifyPreparedCheck = [this, Check, NaturalRoll]( const FString& Name, const PF2e::FCheckRequest& Request,
+    const auto VerifyPreparedCheck = [this, Check, NaturalRoll]( const FString& Name, const FRPGPreparedSkillCheck& Prepared,
         const int32 ExpectedModifierCount, const int32 ExpectedTotalModifier, const int32 ExpectedTotal,
         const EDegree ExpectedDegree )
     {
+        const auto& Request = Prepared.Request;
+        const auto& Sources = Prepared.ModifierSources;
+
+        if( !TestEqual( Name + TEXT( " - Source count" ), Sources.Num(), ExpectedModifierCount ) )
+            return;
+        
         TestEqual( Name + TEXT( " - Modifier count" ), Request.Modifiers.Num(), ExpectedModifierCount );
 
         FFixedCheckRandomSource Source( NaturalRoll );
@@ -120,13 +128,30 @@ bool FRPGCheckComponentGASIntegrationTest::RunTest(
         
         const auto& Result = Resolved.GetValue();
         TestEqual( Name + TEXT( " - Natural roll" ), Result.NaturalRoll, NaturalRoll );
-        TestEqual( Name + TEXT( " - Resolution entries" ), Result.ModifierResolution.Entries.Num(),
-            ExpectedModifierCount );
+        
+        const auto& Entries = Result.ModifierResolution.Entries;
+        if( !TestEqual( Name + TEXT( " - Resolution entries" ), Entries.Num(), ExpectedModifierCount ) )
+            return;
+
+        for( int32 Index = 0; Index < Entries.Num(); ++Index )
+        {
+            const FString Description = FString::Printf( TEXT( "%s - Modifier source %d" ), *Name, Index );
+            TestEqual( Description, Entries[Index].Modifier.Source, Sources[Index].Source );
+        }
+        
         TestEqual( Name + TEXT( " - Total modifier" ), Result.ModifierResolution.TotalModifier,
             ExpectedTotalModifier );
         TestEqual( Name + TEXT( " - Total result" ), Result.TotalResult, ExpectedTotal );
         TestEqual( Name + TEXT( " - Final degree" ), Result.DegreeOfSuccess.FinalDegree,
             ExpectedDegree );
+    };
+    
+    const auto HasClumsySource = []( const FRPGPreparedSkillCheck& Prepared )
+    {
+        return Prepared.ModifierSources.ContainsByPredicate( []( const FRPGModifierSourceSnapshot& Source )
+            {
+                return Source.DisplayName.ToString() == TEXT( "Clumsy" );
+            } );
     };
 
     // Test 1 Проверка без эффектов
@@ -138,17 +163,20 @@ bool FRPGCheckComponentGASIntegrationTest::RunTest(
         0, 0, 22, EDegree::Success );
 
     // Test 2 Примернить эффекты
-    const auto FrightenedHandle = ApplyEffect( FName( TEXT( "FrightenedPenalty" ) ), EType::Status,
-        -1, FGameplayTagQuery::MakeQuery_MatchTag( RPGTags::Check ) );
+    const auto FrightenedHandle = ApplyEffect( FName( TEXT( "FrightenedPenalty" ) ), EType::Status, -1,
+    FGameplayTagQuery::MakeQuery_MatchTag( RPGTags::Check ), FText::FromString( TEXT( "Frightened" ) ) );
 
-    const auto ClumsyHandle = ApplyEffect( FName( TEXT( "ClumsyPenalty" ) ), EType::Status,
-        -2, FGameplayTagQuery::MakeQuery_MatchTag( RPGTags::Check_Attribute_Dexterity ) );
+    const auto ClumsyHandle = ApplyEffect( FName( TEXT( "ClumsyPenalty" ) ), EType::Status, -2,
+        FGameplayTagQuery::MakeQuery_MatchTag( RPGTags::Check_Attribute_Dexterity ), 
+        FText::FromString( TEXT( "Clumsy" ) ) );
 
-    const auto ItemHandle = ApplyEffect( FName( TEXT( "ThieveryItemBonus" ) ), EType::Item,
-        1, FGameplayTagQuery::MakeQuery_MatchTag( RPGTags::Check_Skill_Thievery ) );
+    const auto ItemHandle = ApplyEffect( FName( TEXT( "ThieveryItemBonus" ) ), EType::Item, 1,
+        FGameplayTagQuery::MakeQuery_MatchTag( RPGTags::Check_Skill_Thievery ),
+        FText::FromString( TEXT( "Precision tools" ) ) );
 
     const auto CircumstanceHandle = ApplyEffect( FName( TEXT( "AthleticsBonus" ) ), EType::Circumstance,
-        2, FGameplayTagQuery::MakeQuery_MatchTag( RPGTags::Check_Skill_Athletics ) );
+        2, FGameplayTagQuery::MakeQuery_MatchTag( RPGTags::Check_Skill_Athletics ),
+        FText::FromString( TEXT( "Athletics assistance" ) ) );
 
     if( !TestTrue( TEXT( "Frightened applied" ), FrightenedHandle.IsValid() ) ||
         !TestTrue( TEXT( "Clumsy applied" ), ClumsyHandle.IsValid() ) ||
@@ -164,6 +192,11 @@ bool FRPGCheckComponentGASIntegrationTest::RunTest(
         !TestTrue( TEXT( "Athletics prepared" ), PreparedAthletics.HasValue() ) )    
         return false;
 
+    TestTrue( TEXT( "Clumsy source present for Thievery" ), 
+        HasClumsySource( PreparedThievery.GetValue() ) );
+    TestFalse( TEXT( "Clumsy source absent for Athletics" ), 
+        HasClumsySource( PreparedAthletics.GetValue() ) );
+    
     VerifyPreparedCheck( TEXT( "Thievery with all effects" ), PreparedThievery.GetValue(),
         3, -1, 21, EDegree::Success );
 
@@ -181,6 +214,8 @@ bool FRPGCheckComponentGASIntegrationTest::RunTest(
     VerifyPreparedCheck( TEXT( "Old Thievery snapshot" ), PreparedThievery.GetValue(),
         3, -1, 21, EDegree::Success );
 
+    TestTrue( TEXT( "Old snapshot retains Clumsy source" ), HasClumsySource( PreparedThievery.GetValue() ) );
+    
     const auto UpdatedThievery = Check->PrepareSkillCheck( Thievery, DifficultyClass );
     if( !TestTrue( TEXT( "Updated Thievery prepared" ), UpdatedThievery.HasValue() ) )    
         return false;  
@@ -188,6 +223,8 @@ bool FRPGCheckComponentGASIntegrationTest::RunTest(
     VerifyPreparedCheck( TEXT( "New Thievery after Clumsy removal" ), UpdatedThievery.GetValue(),
         2, 0, 22, EDegree::Success );
 
+    TestFalse( TEXT( "New snapshot excludes removed Clumsy source" ), HasClumsySource( UpdatedThievery.GetValue() ) );
+    
     // Test 6 Удаленгие оставшихся эффектов
     ASC->RemoveActiveGameplayEffect( FrightenedHandle, -1 );
     ASC->RemoveActiveGameplayEffect( ItemHandle, -1 );

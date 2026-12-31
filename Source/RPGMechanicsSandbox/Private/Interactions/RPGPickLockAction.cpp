@@ -233,11 +233,12 @@ FRPGPickLockPrepareResult FRPGPickLockAction::Prepare( const ARPGCharacterBase* 
 }// Prepare
 
 FRPGPickLockResult FRPGPickLockAction::ResolveAndApply( ARPGCharacterBase* Performer, ARPGLock* Target,
-    const PF2e::FCheckRequest& Request, IRPGRandomSource* RandomSource )
+    const FRPGPreparedSkillCheck& Prepared, IRPGRandomSource* RandomSource )
 {
     using EAction = ERPGPickLockActionError;
     using EAccess = ERPGPickLockAccessResult;
     
+    const auto& Request = Prepared.Request;    
     const EAccess Access = CheckAccess( Performer, Target );
     if( Access != EAccess::Allowed )
         return MakeError( FRPGPickLockError( TInPlaceType<EAccess>{}, Access ) );

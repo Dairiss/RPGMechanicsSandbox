@@ -3,6 +3,8 @@
 #include "CoreTypes.h"
 #include "Misc/TVariant.h"
 #include "Templates/ValueOrError.h"
+
+#include "Components/RPGCheckTypes.h"
 #include "Interactions/RPGPickLockTypes.h"
 
 class ARPGLock;
@@ -10,7 +12,7 @@ class IRPGRandomSource;
 class ARPGCharacterBase;
 class URPGSkillDefinition;
 
-using FRPGPickLockPrepareResult = TValueOrError<PF2e::FCheckRequest, FRPGPickLockError>;
+using FRPGPickLockPrepareResult = TValueOrError<FRPGPreparedSkillCheck, FRPGPickLockError>;
 
 class FRPGPickLockAction
 {
@@ -25,7 +27,7 @@ public:
     // Request должен быть предварительно подготовлен для переданных Performer и Target
     // Повторный вызов может привести к новому броску и применению результата
     static FRPGPickLockResult ResolveAndApply( ARPGCharacterBase* Performer, ARPGLock* Target,
-        const PF2e::FCheckRequest& Request, IRPGRandomSource* RandomSource = nullptr );
+        const FRPGPreparedSkillCheck& Prepared, IRPGRandomSource* RandomSource = nullptr );
     
 #if WITH_DEV_AUTOMATION_TESTS
     static FRPGPickLockResult Execute( ARPGCharacterBase* Performer, ARPGLock* Target,

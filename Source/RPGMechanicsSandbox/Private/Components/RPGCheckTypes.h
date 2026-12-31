@@ -3,7 +3,11 @@
 #include "CoreTypes.h"
 #include "Misc/TVariant.h"
 #include "Templates/ValueOrError.h"
+
+#include "Containers/Array.h"
 #include "Containers/UnrealString.h"
+
+#include "Checks/RPGCheckModifierTypes.h"
 
 #include "Rulesets/PF2e/Checks/CheckResolverTypes.h"
 
@@ -28,8 +32,13 @@ enum class ERPGCheckRuntimeError : uint8
     MissingRandomSource
 };
 
+struct FRPGPreparedSkillCheck
+{
+    PF2e::FCheckRequest Request;
+    TArray<FRPGModifierSourceSnapshot> ModifierSources;
+};
 
-using FRPGPrepareCheckResult = TValueOrError<PF2e::FCheckRequest, ERPGCheckPreparationError>;
+using FRPGPrepareCheckResult = TValueOrError<FRPGPreparedSkillCheck, ERPGCheckPreparationError>;
 using FRPGSkillCheckError = TVariant<ERPGCheckPreparationError, ERPGCheckRuntimeError, PF2e::ECheckResolveError>;
 using FRPGSkillCheckResult = TValueOrError<PF2e::FCheckResult, FRPGSkillCheckError>;
 

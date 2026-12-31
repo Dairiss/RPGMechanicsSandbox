@@ -97,16 +97,20 @@ FRPGPrepareCheckResult URPGCheckComponent::PrepareSkillCheck( const URPGSkillDef
     
     auto Collected = ModifiersResult.StealValue();
     
-    PF2e::FCheckRequest Request
+    FRPGPreparedSkillCheck Prepared
     {
-        .CharacterLevel = Stats->GetCharacterLevel(),
-        .AttributeModifier = AttributeModifier.GetValue(),
-        .ProficiencyRank = CoreRank.GetValue(),
-        .DifficultyClass = DifficultyClass,
-        .Modifiers = MoveTemp( Collected.Modifiers )
+        .Request = 
+            {
+                .CharacterLevel = Stats->GetCharacterLevel(),
+                .AttributeModifier = AttributeModifier.GetValue(),
+                .ProficiencyRank = CoreRank.GetValue(),
+                .DifficultyClass = DifficultyClass,
+                .Modifiers = MoveTemp( Collected.Modifiers )
+            },
+        .ModifierSources = MoveTemp( Collected.Sources )
     };
     
-    return MakeValue( MoveTemp( Request ) );
+    return MakeValue( MoveTemp( Prepared ) );
 }//PrepareSkillCheck
 
 
@@ -150,7 +154,7 @@ FRPGSkillCheckResult URPGCheckComponent::ResolveSkillCheck( const URPGSkillDefin
     if( PreparedCheck.HasError() )
         return MakeError( FRPGSkillCheckError( TInPlaceType<ERPGCheckPreparationError>{}, PreparedCheck.GetError()) );
     
-    return ResolvePreparedCheck( PreparedCheck.GetValue() );
+    return ResolvePreparedCheck( PreparedCheck.GetValue().Request );
 }// ResolveSkillCheck
 
 

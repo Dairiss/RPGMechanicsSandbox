@@ -322,7 +322,8 @@ bool FRPGCheckComponentPrepareTest::RunTest( const FString& Parameters )
             continue;       
 
         // Подтверждение подготовленного запроса
-        const auto& Request = Prepared.GetValue();
+        const auto& Snapshot = Prepared.GetValue();
+        const auto& Request = Snapshot.Request;
         TestEqual( TestCase.Name + TEXT( " - Character level" ), Request.CharacterLevel, 1 );
         TestEqual( TestCase.Name + TEXT( " - Attribute" ), Request.AttributeModifier,
             TestCase.ExpectedAttribute );
@@ -330,6 +331,7 @@ bool FRPGCheckComponentPrepareTest::RunTest( const FString& Parameters )
             TestCase.ExpectedRank );
         TestEqual( TestCase.Name + TEXT( " - DC" ), Request.DifficultyClass, DifficultyClass );
         TestEqual( TestCase.Name + TEXT( " - Modifiers count" ), Request.Modifiers.Num(), 0 );
+        TestEqual( TestCase.Name + TEXT( " - Modifier sources count" ), Snapshot.ModifierSources.Num(), 0 );
 
         // Подготовленная проверка
         FFixedCheckRandomSource Source( NaturalRoll );
