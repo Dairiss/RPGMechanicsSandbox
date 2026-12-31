@@ -7,6 +7,7 @@
 #include "GameplayTagContainer.h"
 #include "AbilitySystemComponent.h"
 #include "UObject/UObjectGlobals.h"
+#include "Internationalization/Text.h"
 
 #include "Random/IRPGRandomSource.h"
 #include "Checks/RPGCheckModifierTypes.h"
@@ -339,7 +340,6 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 bool FRPGPickLockEffectsTest::RunTest( const FString& Parameters )
 {
     using FFactory = FRPGTestGameplayEffectFactory;
-    
     FRPGPickLockExecuteFixture Fixture;
     if( !Fixture.Initialize( *this ) )
         return false;
@@ -349,9 +349,10 @@ bool FRPGPickLockEffectsTest::RunTest( const FString& Parameters )
         return false;
 
     // BeginPlay персонажа уже вызвал InitAbilityActorInfo.
-    auto* Penalty = FFactory::CreateEffect( { FFactory::CreateRule(
-        FName( TEXT( "ThieveryPenalty" ) ), ERPGModifierType::Status, -1,
-        Fixture.Skill->CheckTag ) } );
+    auto PenaltyRule = FFactory::CreateRule( FName( TEXT( "ThieveryPenalty" ) ), ERPGModifierType::Status, -1,
+        Fixture.Skill->CheckTag );
+    PenaltyRule.SourceDisplayName = FText::FromString( TEXT( "Shaky hands" ) );
+    auto* Penalty = FFactory::CreateEffect( { PenaltyRule } );
     
     const auto Handle = FFactory::ApplyEffect( *ASC, Penalty );
     if( !TestTrue( TEXT( "Applied penalty" ), Handle.IsValid() ) )
@@ -376,6 +377,25 @@ bool FRPGPickLockEffectsTest::RunTest( const FString& Parameters )
     TestEqual( TEXT( "Included modifier" ),
         WithPenalty.GetValue().CheckResult.ModifierResolution.TotalModifier, -1 );
     TestEqual( TEXT( "New total" ), WithoutPenalty.GetValue().CheckResult.TotalResult, 20 );
+    
+    const auto& OldOutcome = WithPenalty.GetValue();
+    const auto& NewOutcome = WithoutPenalty.GetValue();
+
+    const auto& Entries = OldOutcome.CheckResult.ModifierResolution.Entries;
+    const auto& Sources = OldOutcome.ModifierSources;
+
+    if( !TestEqual( TEXT( "Old modifier count" ), Entries.Num(), 1 ) ||
+        !TestEqual( TEXT( "Old source count" ), Sources.Num(), 1 ) )
+        return false;
+
+    TestEqual( TEXT( "Source matches resolved modifier" ), 
+        Sources[0].Source, Entries[0].Modifier.Source );
+    TestEqual( TEXT( "Old display name preserved" ),
+        Sources[0].DisplayName.ToString(), FString( TEXT( "Shaky hands" ) ) );
+    TestTrue( TEXT( "Penalty applied" ), Entries[0].bApplied );
+    TestEqual( TEXT( "Fresh source count" ),
+        NewOutcome.ModifierSources.Num(), 0 );
+    
     Fixture.VerifyState( *this, 1, false );
 
     auto* Invalid = FFactory::CreateEffect( { FFactory::CreateRule(
@@ -465,8 +485,15 @@ bool FRPGPickLockSnapshotTest::RunTest( const FString& Parameters )
     if( !TestNotNull( TEXT( "ASC" ), ASC ) )
         return false;
 
-    auto* Penalty = FFactory::CreateEffect( { FFactory::CreateRule(
-        FName( TEXT( "SnapshotPenalty" ) ), ERPGModifierType::Status, -1, Fixture.Skill->CheckTag ) } );
+    auto FirstRule = FFactory::CreateRule( FName( TEXT( "SnapshotPenalty" ) ), ERPGModifierType::Status, -1,
+        Fixture.Skill->CheckTag );
+    FirstRule.SourceDisplayName = FText::FromString( TEXT( "Shaky hands" ) );
+
+    auto SecondRule = FFactory::CreateRule( FName( TEXT( "CompetingPenalty" ) ), ERPGModifierType::Status,
+        -1, Fixture.Skill->CheckTag );
+    SecondRule.SourceDisplayName = FText::FromString( TEXT( "Fear" ) );
+
+    auto* Penalty = FFactory::CreateEffect( { FirstRule, SecondRule } );
     const auto GE = FFactory::ApplyEffect( *ASC, Penalty );
     if( !TestTrue( TEXT( "Apply GE" ), GE.IsValid() ) )
         return false;
@@ -485,6 +512,33 @@ bool FRPGPickLockSnapshotTest::RunTest( const FString& Parameters )
 
     TestEqual( TEXT( "One roll" ), Source.GetCallCount(), 1 );
     TestEqual( TEXT( "Old total" ), Old.GetValue().CheckResult.TotalResult, 19 );
+    
+    const auto& Outcome = Old.GetValue();
+    const auto& Entries = Outcome.CheckResult.ModifierResolution.Entries;
+    const auto& Sources = Outcome.ModifierSources;
+    const auto& PreparedSources = Prepared.GetValue().ModifierSources;
+
+    if( !TestEqual( TEXT( "Prepared sources" ), PreparedSources.Num(), 2 ) ||
+        !TestEqual( TEXT( "Resolved entries" ), Entries.Num(), 2 ) ||
+        !TestEqual( TEXT( "Outcome sources" ), Sources.Num(), 2 ) )
+        return false;
+
+    int32 AppliedCount = 0;
+
+    for( int32 Index = 0; Index < Entries.Num(); ++Index )
+    {
+        const FString Description = FString::Printf( TEXT( "Modifier %d" ), Index );
+        TestEqual( Description + TEXT( " - source" ), Sources[Index].Source, 
+            Entries[Index].Modifier.Source );
+        TestEqual( Description + TEXT( " - display name" ), Sources[Index].DisplayName.ToString(),
+            PreparedSources[Index].DisplayName.ToString() );
+
+        if( Entries[Index].bApplied )
+            ++AppliedCount;
+    }
+
+    TestEqual( TEXT( "Only one status penalty applied" ), AppliedCount, 1 );
+    
     Fixture.VerifyState( *this, 0, false );
 
     const auto Fresh = Fixture.Attempt( *this, 13, 1 );
@@ -492,6 +546,7 @@ bool FRPGPickLockSnapshotTest::RunTest( const FString& Parameters )
         return false;
 
     TestEqual( TEXT( "Fresh total" ), Fresh.GetValue().CheckResult.TotalResult, 20 );
+    TestEqual( TEXT( "Fresh attempt has no sources" ), Fresh.GetValue().ModifierSources.Num(), 0 );
     TestEqual( TEXT( "Old snapshot intact" ), Old.GetValue().StateAfter.GetCurrentSuccesses(), 0 );
     Fixture.VerifyState( *this, 1, false );
     

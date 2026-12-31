@@ -1,9 +1,11 @@
 ﻿#pragma once
 
 #include "Misc/Optional.h"
+#include "Containers/Array.h"
 
 #include "Components/RPGCheckTypes.h"
 #include "Interactions/RPGLockState.h"
+#include "Checks/RPGCheckModifierTypes.h"
 #include "Data/Equipment/RPGThievesToolkitTypes.h"
 #include "Rulesets/PF2e/Checks/CheckResolverTypes.h"
 
@@ -55,6 +57,11 @@ enum class ERPGPickLockRejection : uint8
 struct FRPGPickLockOutcome
 {
     PF2e::FCheckResult CheckResult;
+    
+    // ModifierSources[i] соответствует CheckResult.ModifierResolution.Entries[i],
+    // включая модификаторы, которые не были применены при расчёте
+    TArray<FRPGModifierSourceSnapshot> ModifierSources;
+    
     int32 PreviousSuccesses;
     int32 SuccessesToAdd;
     

@@ -4,6 +4,7 @@
 #include "Interactions/RPGLockState.h"
 #include "Characters/RPGCharacterBase.h"
 
+#include "Checks/RPGCheckModifierTypes.h"
 #include "Components/RPGCheckComponent.h"
 #include "Components/RPGCharacterStatsComponent.h"
 
@@ -16,6 +17,7 @@
 #include "Rulesets/PF2e/Checks/CheckTypes.h"
 
 #include "Misc/Optional.h"
+#include "Containers/Array.h"
 #include "Templates/UnrealTemplate.h"
 
 #include "Engine/World.h"
@@ -68,7 +70,8 @@ namespace
         return {};
     }// GetPickLockSuccesses
     
-    FRPGPickLockResult ApplyPickLockResult( ARPGCharacterBase* Performer,  ARPGLock* Target, PF2e::FCheckResult CheckResult )
+    FRPGPickLockResult ApplyPickLockResult( ARPGCharacterBase* Performer,  ARPGLock* Target, 
+        PF2e::FCheckResult CheckResult, const TArray<FRPGModifierSourceSnapshot>& ModifierSources )
     {
         using EAction = ERPGPickLockActionError;
         using EState = ERPGThievesToolkitState;
@@ -113,8 +116,14 @@ namespace
             StateAfter = Applied.GetValue();
         }
         
-        return MakeValue(  FRPGPickLockOutcome{ MoveTemp( CheckResult ), Previous, Award, 
-            StateAfter, ToolkitBefore, ToolkitAfter } );
+        return MakeValue(  FRPGPickLockOutcome{
+                                .CheckResult = MoveTemp( CheckResult ),
+                                .ModifierSources = ModifierSources,
+                                .PreviousSuccesses = Previous,
+                                .SuccessesToAdd = Award,
+                                .StateAfter = StateAfter,
+                                .ToolkitBefore = ToolkitBefore,
+                                .ToolkitAfter = ToolkitAfter });
     }//ApplyPickLockResult
     
     TOptional<ERPGPickLockActionError> GetPickLockToolkitError( const ARPGCharacterBase& Performer )
@@ -260,7 +269,7 @@ FRPGPickLockResult FRPGPickLockAction::ResolveAndApply( ARPGCharacterBase* Perfo
     if( Resolved.HasError() )
         return MakeError( PickLockCheckError( Resolved.GetError() ) );
     
-    return ApplyPickLockResult( Performer, Target, Resolved.StealValue() );
+    return ApplyPickLockResult( Performer, Target, Resolved.StealValue(), Prepared.ModifierSources );
 }// ResolveAndApply
 
 #if WITH_DEV_AUTOMATION_TESTS

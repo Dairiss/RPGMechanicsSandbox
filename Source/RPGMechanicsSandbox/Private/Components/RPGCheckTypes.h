@@ -35,6 +35,9 @@ enum class ERPGCheckRuntimeError : uint8
 struct FRPGPreparedSkillCheck
 {
     PF2e::FCheckRequest Request;
+    
+    // ModifierSources[i] соответствует Request.Modifiers[i]
+    // Порядок и количество элементов должны совпадать
     TArray<FRPGModifierSourceSnapshot> ModifierSources;
 };
 
