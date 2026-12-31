@@ -12,7 +12,7 @@
 namespace 
 {
     TOptional<FRPGGASModifierCollectionError> AppendEffectModifiers( const UGameplayEffect& Definition, 
-        const FRPGCheckContext& Context, TArray<PF2e::FModifier>& OutModifiers )
+        const FRPGCheckContext& Context, FRPGCollectedCheckModifiers& OutModifiers )
     {
         using EError = ERPGCheckModifierValidationError;
         
@@ -59,8 +59,15 @@ namespace
                 .Value = Rule.Value,
                 .Source = FString::Printf( TEXT( "%s:%s" ), *Definition.GetName(), *Rule.RuleId.ToString() )
             };
+            
+            FRPGModifierSourceSnapshot SourceSnapshot
+            {
+              .Source = Modifier.Source,
+              .DisplayName = Rule.SourceDisplayName  
+            };
                 
-            OutModifiers.Add( MoveTemp( Modifier ) );
+            OutModifiers.Modifiers.Add( MoveTemp( Modifier ) );
+            OutModifiers.Sources.Add( MoveTemp( SourceSnapshot ) );
         }
         
         return {};
@@ -73,7 +80,7 @@ namespace RPGChecks
     FRPGGASModifierCollectionResult CollectGASModifiers( const UAbilitySystemComponent& AbilitySystem,
         const FRPGCheckContext& Context )
     {
-        TArray<PF2e::FModifier> Modifiers;
+        FRPGCollectedCheckModifiers  Modifiers;
         
         // Получаем идентификаторы всех активных эффектов
         const auto EffectHandles = AbilitySystem.GetActiveEffects( FGameplayEffectQuery{} );

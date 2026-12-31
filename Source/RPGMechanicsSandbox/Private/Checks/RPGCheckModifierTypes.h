@@ -1,9 +1,11 @@
 ﻿#pragma once
 
 #include "CoreTypes.h"
-#include "GameplayTagContainer.h"
 #include "UObject/NameTypes.h"
+#include "GameplayTagContainer.h"
 #include "UObject/ObjectMacros.h"
+#include "Containers/UnrealString.h"
+#include "Internationalization/Text.h"
 
 #include "RPGCheckModifierTypes.generated.h"
 
@@ -32,4 +34,13 @@ struct FRPGCheckModifierRule
     
     UPROPERTY( EditDefaultsOnly, Category = "Applicability" )
     FGameplayTagQuery ApplicabilityQuery;    
+    
+    UPROPERTY(EditDefaultsOnly, Category = "Modifier" )
+    FText SourceDisplayName = FText::GetEmpty();
+};
+
+struct FRPGModifierSourceSnapshot
+{
+    FString Source;
+    FText DisplayName;
 };

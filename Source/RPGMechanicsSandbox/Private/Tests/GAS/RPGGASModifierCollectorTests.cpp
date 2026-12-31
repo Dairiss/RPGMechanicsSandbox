@@ -84,7 +84,20 @@ namespace
         if( !Test.TestTrue( Name + TEXT( " - Collection succeeded" ), Collected.HasValue() ) )
             return false;
         
-        const auto& Modifiers = Collected.GetValue();
+        const auto& Collection = Collected.GetValue();
+        const auto& Modifiers = Collection.Modifiers;
+        const auto& Sources = Collection.Sources;
+        
+        if( !Test.TestEqual( Name + TEXT( " - Source count" ), Sources.Num(), Modifiers.Num() ) )
+            return false;
+        
+        for( int32 Index = 0; Index < Modifiers.Num(); ++Index )
+        {
+            const FString Description = FString::Printf( TEXT( "%s - Source at index %d" ), *Name, Index );
+            if( !Test.TestEqual( Description, Sources[Index].Source, Modifiers[Index].Source ) )
+                return false;
+        }
+        
         bool bSuccess = Test.TestEqual( Name + TEXT( " - Modifier count" ), Modifiers.Num(), 
             ExpectedModifiers.Num() );
         
@@ -381,15 +394,20 @@ bool FRPGGASModifierCollectorMultipleRulesTest::RunTest(
     const auto ThieveryContext = MakeThieveryContext();
     const auto AthleticsContext = MakeAthleticsContext();
 
-    // Создаем один эффект содержащий 3 правила
-    auto* Effect = FFactory::CreateEffect( {
-        FFactory::CreateRule( FName( TEXT( "DexterityPenalty" ) ), EGameType::Status, -2,
-            RPGTags::Check_Attribute_Dexterity ),
-        FFactory::CreateRule( FName( TEXT( "ThieveryBonus" ) ), EGameType::Item, 1,
-            RPGTags::Check_Skill_Thievery ),
-        FFactory::CreateRule( FName( TEXT( "AthleticsBonus" ) ), EGameType::Circumstance, 2,
-            RPGTags::Check_Skill_Athletics )
-    } );
+    // Создаем один эффект содержащий правила
+    auto DexterityRule = FFactory::CreateRule( FName( TEXT( "DexterityPenalty" ) ), EGameType::Status, -2,
+    RPGTags::Check_Attribute_Dexterity );
+    DexterityRule.SourceDisplayName = FText::FromString( TEXT( "Clumsy" ) );
+
+    auto AthleticsRule = FFactory::CreateRule( FName( TEXT( "AthleticsBonus" ) ), EGameType::Circumstance,2,
+        RPGTags::Check_Skill_Athletics );
+    AthleticsRule.SourceDisplayName = FText::FromString( TEXT( "Athletics assistance" ) );
+
+    auto ThieveryRule = FFactory::CreateRule( FName( TEXT( "ThieveryBonus" ) ), EGameType::Item, 1,
+        RPGTags::Check_Skill_Thievery );
+    ThieveryRule.SourceDisplayName = FText::FromString( TEXT( "Precision tools" ) );
+
+    auto* Effect = FFactory::CreateEffect( { DexterityRule, AthleticsRule, ThieveryRule } );
 
     const auto Handle = FFactory::ApplyEffect( ASC, Effect );
     if( !TestTrue( TEXT( "Effect applied" ), Handle.IsValid() ) )
@@ -422,7 +440,8 @@ bool FRPGGASModifierCollectorMultipleRulesTest::RunTest(
     if( !TestTrue( TEXT( "Collection for source validation succeeded" ), Collected.HasValue() ) )    
         return false;
     
-    const auto* DexterityPenalty = Collected.GetValue().FindByPredicate(
+    const auto& Collection = Collected.GetValue();
+    const auto* DexterityPenalty = Collection.Modifiers.FindByPredicate(
             []( const PF2e::FModifier& Modifier )
             {
                 return Modifier.Type == ECoreType::Status &&
@@ -435,6 +454,14 @@ bool FRPGGASModifierCollectorMultipleRulesTest::RunTest(
         TestEqual( TEXT( "Dexterity penalty source" ), DexterityPenalty->Source, ExpectedSource );
     }
 
+    const auto& Sources = Collection.Sources;
+    if( !TestEqual( TEXT( "Thievery source count" ), Sources.Num(), 2 ) )
+        return false;
+    
+    TestEqual( TEXT( "Dexterity penalty display name" ), Sources[0].DisplayName.ToString(),
+        FString( TEXT( "Clumsy" ) ) );
+    TestEqual( TEXT( "Thievery bonus display name" ), Sources[1].DisplayName.ToString(),
+        FString( TEXT( "Precision tools" ) ) );
 
     // Test 4 Удаление эффекта
     TestTrue( TEXT( "Remove multi-rule effect" ), 
@@ -443,6 +470,8 @@ bool FRPGGASModifierCollectorMultipleRulesTest::RunTest(
         ASC, ThieveryContext, {}, 0 );
     VerifyModifiers( *this, TEXT( "Athletics after removal" ),
         ASC, AthleticsContext, {}, 0 );
+    TestEqual( TEXT( "Snapshot after effect removal" ), Sources[1].DisplayName.ToString(),
+    FString( TEXT( "Precision tools" ) ) );
 
     return true;
 }// FRPGGASModifierCollectorMultipleRulesTest::RunTest

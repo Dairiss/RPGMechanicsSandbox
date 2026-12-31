@@ -5,11 +5,18 @@
 #include "Templates/ValueOrError.h"
 #include "Containers/UnrealString.h"
 
+#include "Checks/RPGCheckModifierTypes.h"
 #include "Checks/RPGCheckModifierValidation.h"
 #include "Rulesets/PF2e/Modifiers/ModifierTypes.h"
 
 class UAbilitySystemComponent;
 struct FRPGCheckContext;
+
+struct FRPGCollectedCheckModifiers
+{
+    TArray<PF2e::FModifier> Modifiers;
+    TArray<FRPGModifierSourceSnapshot> Sources;
+};
 
 struct FRPGGASModifierCollectionError
 {
@@ -17,7 +24,7 @@ struct FRPGGASModifierCollectionError
     FRPGCheckModifierValidationFailure Failure;
 };
 
-using FRPGGASModifierCollectionResult = TValueOrError<TArray<PF2e::FModifier>, FRPGGASModifierCollectionError>;
+using FRPGGASModifierCollectionResult = TValueOrError<FRPGCollectedCheckModifiers, FRPGGASModifierCollectionError>;
 
 namespace RPGChecks
 {

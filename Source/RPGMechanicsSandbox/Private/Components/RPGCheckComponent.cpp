@@ -23,14 +23,14 @@
 
 namespace 
 {
-    using FOwnerModifierCollectionResult = TValueOrError<TArray<PF2e::FModifier>, ERPGCheckPreparationError>;
+    using FOwnerModifierCollectionResult = TValueOrError<FRPGCollectedCheckModifiers, ERPGCheckPreparationError>;
     
     FOwnerModifierCollectionResult CollectOwnerModifiers( const AActor& Owner, const FRPGCheckContext& Context )
     {
         using EError = ERPGCheckPreparationError;
         
         if( !Owner.GetClass()->ImplementsInterface( UAbilitySystemInterface::StaticClass() ) )
-            return MakeValue( TArray<PF2e::FModifier>{} );
+            return MakeValue( FRPGCollectedCheckModifiers{} );
         
         const auto* ASC = UAbilitySystemGlobals::
                                         GetAbilitySystemComponentFromActor( &Owner, false );
@@ -95,6 +95,7 @@ FRPGPrepareCheckResult URPGCheckComponent::PrepareSkillCheck( const URPGSkillDef
     if( ModifiersResult.HasError() )
         return MakeError( ModifiersResult.GetError() );
     
+    auto Collected = ModifiersResult.StealValue();
     
     PF2e::FCheckRequest Request
     {
@@ -102,7 +103,7 @@ FRPGPrepareCheckResult URPGCheckComponent::PrepareSkillCheck( const URPGSkillDef
         .AttributeModifier = AttributeModifier.GetValue(),
         .ProficiencyRank = CoreRank.GetValue(),
         .DifficultyClass = DifficultyClass,
-        .Modifiers = ModifiersResult.StealValue()
+        .Modifiers = MoveTemp( Collected.Modifiers )
     };
     
     return MakeValue( MoveTemp( Request ) );
