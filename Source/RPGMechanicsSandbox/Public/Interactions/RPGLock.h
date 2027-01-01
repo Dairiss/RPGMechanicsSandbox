@@ -5,6 +5,7 @@
 #include "Misc/Optional.h"
 #include "UObject/ObjectPtr.h"
 #include "GameFramework/Actor.h"
+#include "Internationalization/Text.h"
 
 #include "Interactions/RPGLockState.h"
 
@@ -37,6 +38,11 @@ public:
     
     bool TryGetInteractionLocation( FVector& OutLocation ) const;
 
+    const FText& GetLockDisplayName() const
+    {
+        return LockDisplayName;
+    }
+    
 protected:
     virtual void BeginPlay() override;
     
@@ -59,6 +65,9 @@ private:
     
     UPROPERTY( VisibleAnywhere, Category = "Components" )
     TObjectPtr<USceneComponent> InteractionPoint;
+    
+    UPROPERTY( EditAnywhere, Category = "RPG|Lock" )
+    FText LockDisplayName;
     
     UPROPERTY( EditAnywhere, Category = "RPG|Lock", meta = ( ClampMin = "1" ) )
     int32 RequiredSuccesses  = 1;

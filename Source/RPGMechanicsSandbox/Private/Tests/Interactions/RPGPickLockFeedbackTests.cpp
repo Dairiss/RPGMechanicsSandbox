@@ -3,6 +3,8 @@
 #include "Misc/Optional.h"
 #include "Misc/TVariant.h"
 #include "Misc/AutomationTest.h"
+#include "Containers/UnrealString.h"
+#include "Internationalization/Text.h"
 
 #include "Components/RPGCheckTypes.h"
 #include "Interactions/RPGPickLockTypes.h"
@@ -73,5 +75,57 @@ bool FRPGPickLockRejectionTest::RunTest( const FString& Parameters )
     
     return true;
 }// FRPGPickLockRejectionTest::RunTest
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+    FRPGPickLockNamesTest,
+    "RPGMechanicsSandbox.Interactions.PickLock.Feedback.Names",
+    EAutomationTestFlags::EditorContext |
+    EAutomationTestFlags::ProductFilter )
+
+bool FRPGPickLockNamesTest::RunTest( const FString& Parameters )
+{
+    FText Performer = FText::FromString( TEXT( "CharName" ) );
+    FText Target = FText::FromString( TEXT( "Chest lock" ) );
+
+    // Test 1 Сохранение заданных имён
+    const auto Snapshot = MakePickLockNames( Performer, Target );
+    TestEqual( TEXT( "Performer name" ), Snapshot.PerformerName.ToString(),
+        FString( TEXT( "CharName" ) ) );
+    TestEqual( TEXT( "Target name" ), Snapshot.TargetName.ToString(), 
+        FString( TEXT( "Chest lock" ) ) );
+
+    // Test 2 Изменение исходных значений
+    Performer = FText::FromString( TEXT( "AnotherCharName" ) );
+    Target = FText::FromString( TEXT( "Door lock" ) );
+    TestEqual( TEXT( "Previous performer preserved" ),  Snapshot.PerformerName.ToString(),
+        FString( TEXT( "CharName" ) ) );
+    TestEqual( TEXT( "Previous target preserved" ), Snapshot.TargetName.ToString(),
+        FString( TEXT( "Chest lock" ) ) );
+
+    const auto Fresh = MakePickLockNames( Performer, Target );
+    TestEqual( TEXT( "New performer" ), Fresh.PerformerName.ToString(), 
+        FString( TEXT( "AnotherCharName" ) ) );
+    TestEqual( TEXT( "New target" ), Fresh.TargetName.ToString(), 
+        FString( TEXT( "Door lock" ) ) );
+
+    // Test 3 Оба имени отсутствуют
+    const auto Empty = MakePickLockNames( FText::GetEmpty(), FText::GetEmpty() );
+    TestFalse( TEXT( "Default performer is not empty" ), Empty.PerformerName.IsEmptyOrWhitespace() );
+    TestFalse( TEXT( "Default target is not empty" ), Empty.TargetName.IsEmptyOrWhitespace() );
+
+    // Test 4 Имя исполнителя содержит только пробелы
+    const auto MissingPerformer = MakePickLockNames( FText::FromString( TEXT( "   " ) ), 
+        Target );
+    TestTrue( TEXT( "Whitespace performer uses default" ), 
+        MissingPerformer.PerformerName.EqualTo( Empty.PerformerName ) );
+    TestTrue( TEXT( "Valid target preserved" ), MissingPerformer.TargetName.EqualTo( Target ) );
+
+    // Test 5 Название цели содержит только пробельные символы
+    const auto MissingTarget = MakePickLockNames( Performer, FText::FromString( TEXT( " \t " ) ) );
+    TestTrue( TEXT( "Valid performer preserved" ),MissingTarget.PerformerName.EqualTo( Performer ) );
+    TestTrue( TEXT( "Whitespace target uses default" ), MissingTarget.TargetName.EqualTo( Empty.TargetName ) );
+
+    return true;
+}// FRPGPickLockNamesTest::RunTest
 
 #endif

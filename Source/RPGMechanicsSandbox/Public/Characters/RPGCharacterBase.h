@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "AbilitySystemInterface.h"
 #include "GameFramework/Character.h"
+#include "Internationalization/Text.h"
 
 #include "Data/Equipment/RPGThievesToolkitTypes.h"
 
@@ -34,6 +35,11 @@ public:
 	bool TryReplaceThievesToolkit();
 	bool TryRemoveThievesToolkit();
 	
+	const FText& GetCharacterDisplayName() const
+	{
+		return CharacterDisplayName;
+	}
+	
 protected:
 	virtual void BeginPlay() override;
 	virtual void NotifyControllerChanged() override;
@@ -41,6 +47,9 @@ protected:
 private:
 	
 	void GrantPickLockAbility();
+	
+	UPROPERTY( EditAnywhere, Category = "RPG | Character" )
+	FText CharacterDisplayName;
 	
 	UPROPERTY( EditDefaultsOnly, BlueprintReadOnly, Category = "RPG | Equipment", meta = ( AllowPrivateAccess = "true" ) )
 	ERPGThievesToolkitState ThievesToolkitState = ERPGThievesToolkitState::Ready;

@@ -31,6 +31,16 @@ const TCHAR* LexToString( const ERPGPickLockActionError Error )
 }// LexToString
 
 
+FRPGPickLockNames MakePickLockNames(const FText& PerformerName, const FText& TargetName)
+{
+    return FRPGPickLockNames{
+        .PerformerName = PerformerName.IsEmptyOrWhitespace() ? NSLOCTEXT( "RPGPickLockName", "DefaultPerformerName", "Character" ) :
+        PerformerName,
+        .TargetName = TargetName.IsEmptyOrWhitespace() ? NSLOCTEXT( "RPGPickLockName", "DefaultTargetName", "Lock" ) : 
+        TargetName
+    };
+}// MakeLockNames
+
 TOptional<ERPGPickLockRejection> GetPickLockRejection( const FRPGPickLockError& Error )
 {
     using EAccess = ERPGPickLockAccessResult;

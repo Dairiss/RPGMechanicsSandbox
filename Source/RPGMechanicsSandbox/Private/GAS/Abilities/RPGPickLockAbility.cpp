@@ -149,6 +149,11 @@ bool URPGPickLockAbility::TryActivateForLock( ARPGCharacterBase& Performer, ARPG
         return false;
     }
     
+    const FRPGPickLockNames Names = MakePickLockNames( Performer.GetCharacterDisplayName(), 
+        Target.GetLockDisplayName() );
+    UE_LOG( LogRPGMechanicsSandbox, Verbose, TEXT( "PickLock command: Performer = '%s', Target = '%s'"), 
+        *Names.PerformerName.ToString(), *Names.TargetName.ToString() );
+    
     if( !Performer.HasAuthority() )
     {
         UE_LOG( LogRPGMechanicsSandbox, Warning, TEXT( "PickLock: requires authority" ) );

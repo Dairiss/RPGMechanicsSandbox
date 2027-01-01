@@ -54,6 +54,15 @@ enum class ERPGPickLockRejection : uint8
     ToolkitBroken
 };
 
+// Участники на момент запуска команды
+struct FRPGPickLockNames
+{
+    FText PerformerName;
+    FText TargetName;
+};
+
+FRPGPickLockNames MakePickLockNames( const FText& PerformerName, const FText& TargetName );
+
 struct FRPGPickLockOutcome
 {
     PF2e::FCheckResult CheckResult;
